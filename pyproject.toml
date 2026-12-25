@@ -1,0 +1,34 @@
+[build-system]
+requires = ["scikit-build-core>=0.10", "pybind11>=2.13"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "aero-lab"
+version = "0.1.0"
+description = "Interactive computational fluid dynamics laboratory: a validated lattice Boltzmann flow solver"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+dependencies = ["numpy>=2.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.8", "matplotlib>=3.9"]
+
+[tool.scikit-build]
+cmake.version = ">=3.24"
+cmake.build-type = "Release"
+wheel.packages = ["aero"]
+build-dir = "build/python"
+
+[tool.scikit-build.cmake.define]
+AERO_PYTHON = "ON"
+BUILD_TESTING = "OFF"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]

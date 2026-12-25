@@ -24,7 +24,7 @@ anything that claims industrial accuracy.
 | 5 | 3D solver, if phase 2 holds up under review | not started |
 | 6 | Parameter sweeps, side-by-side comparison | not started |
 | 7 | Performance work, measured and published with hardware | first measurement only |
-| 8 | Release: documentation, containers, CI on the repository | CI file written, never run |
+| 8 | Release: documentation, containers, CI on the repository | CI runs on every push (GCC, Clang, sanitizers, Python module, exact-solution cases); the rest not started |
 | 9 | Review by someone who did not write it | not started |
 
 ## Validation plan

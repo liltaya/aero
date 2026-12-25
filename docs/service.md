@@ -16,16 +16,26 @@ lengths. From it the service builds:
 - a floor and a ceiling that move with the stream, as in a moving-ground tunnel, so no
   boundary layer grows on them;
 - the body as a mask of cells;
-- an initial field: the uniform stream plus a small smooth cross-stream bump behind the
-  body (2 % of the inlet velocity by default). Without it a symmetric wake only starts
-  to shed once rounding errors have grown. Set `disturbance` to 0 to see that.
+- a start from rest: the inlet and the moving walls speed up along half a cosine. By
+  default the ramp lasts two periods of the tunnel's lowest acoustic mode
+  (`8 sqrt(3) nx` steps), which leaves that mode unexcited. `ramp: 0` starts at full
+  speed instead;
+- a weak vortex behind the body in the initial field (2 % of the inlet velocity by
+  default). Without it a symmetric wake only starts to shed once rounding errors have
+  grown. Set `disturbance` to 0 to see that.
 
 The Reynolds number and the force coefficients refer to one length per body: diameter,
-side, plate height, chord, or the height of the car outline.
+side, plate height, chord, or the height of the car outline. Coefficients are always
+formed with the full inlet velocity, also during the ramp.
 
-The first few hundred steps of every run show strong pressure waves, because the body
-appears in a uniform stream at step 0. They leave through the outlet. Averages are taken
-over the second half of a run for this reason.
+Why the ramp: a body that appears in a stream at full speed sends out pressure waves
+of about 14 times the dynamic pressure at the default settings. The inlet fixes the
+velocity and the outlet the pressure, so both reflect them and they ring for a long
+time. Measured on the default cylinder at Re 150, between 25 and 40 time units: the fast
+part of the drag coefficient (what a moving average over one time unit removes) has a
+standard deviation of 0.34 after a sudden start and 0.0015 after the ramp. Both starts
+arrive at the same shedding frequency (Strouhal number 0.2005 and 0.2006).
+`tests/test_service.py::test_the_default_start_is_quiet` keeps this true.
 
 ## Endpoints
 
@@ -54,7 +64,8 @@ lattice units, exactly as the solver holds them. Pressure is `(density - 1) / 3`
 
 ## What the summary means
 
-`summary` in a run's state is computed over the second half of the recorded history:
+`summary` in a run's state is computed over the later half of the time at full inlet
+speed:
 mean drag, mean lift, half the peak-to-peak lift. A Strouhal number is given only if the
 lift crosses its mean upwards at least four times and the periods agree within 5 %.
 Otherwise it is `null`.

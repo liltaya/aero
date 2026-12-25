@@ -1,13 +1,13 @@
 {
   "case": "poiseuille",
   "command": "python validation/run.py poiseuille",
-  "wall_time_s": 1.2,
+  "wall_time_s": 1.4,
   "environment": {
     "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
     "logical_cores": 2,
     "compiler": "c++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
     "python": "3.13.18",
-    "aero": "0.1.0"
+    "aero": "0.2.0"
   },
   "exact": "u(y) = F y (H - y) / (2 nu) between half-way walls",
   "runs": [

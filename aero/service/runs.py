@@ -77,6 +77,12 @@ class Run:
                 self._wake.clear()
                 self._wake.wait(timeout=0.5)
                 continue
+            ramp = self.scenario.ramp_steps
+            if solver.edge_scale < 1.0:
+                # Half a cosine from rest to full speed, taken at the middle of the chunk.
+                at = min(1.0, (solver.steps + 0.5 * todo) / ramp)
+                solver.edge_scale = 1.0 if solver.steps + todo >= ramp else (
+                    0.5 * (1.0 - math.cos(math.pi * at)))
             started = time.perf_counter()
             done = solver.step(todo)        # releases the interpreter lock
             elapsed = time.perf_counter() - started
@@ -141,16 +147,21 @@ class Run:
         return {"steps": steps, "time": [s * per_time for s in steps], "drag": drag, "lift": lift}
 
     def summary(self) -> dict:
-        """Averages over the second half of the run, and the shedding frequency if any."""
+        """Averages over the later half of the time at full inlet speed, and the shedding
+        frequency if the lift is periodic."""
         h = self.history()
         t, drag, lift = np.array(h["time"]), np.array(h["drag"]), np.array(h["lift"])
-        out: dict = {"samples": int(len(t)), "window": None, "drag_mean": None,
-                     "lift_mean": None, "lift_amplitude": None, "strouhal": None,
-                     "periods": 0}
-        if len(t) < 20:
+        out: dict = {"samples": 0, "window": None, "drag_mean": None, "lift_mean": None,
+                     "lift_amplitude": None, "strouhal": None, "periods": 0}
+        if len(t) == 0:
             return out
-        half = t >= 0.5 * (t[0] + t[-1])
-        t, drag, lift = t[half], drag[half], lift[half]
+        full_speed = (self.scenario.ramp_steps * self.spec.velocity_lb
+                      / self.scenario.reference_cells)
+        late = t >= full_speed + 0.5 * (t[-1] - full_speed)
+        t, drag, lift = t[late], drag[late], lift[late]
+        out["samples"] = int(len(t))
+        if len(t) < 20 or t[0] < full_speed:
+            return out
         out.update(window=[float(t[0]), float(t[-1])], drag_mean=float(drag.mean()),
                    lift_mean=float(lift.mean()),
                    lift_amplitude=float(0.5 * (lift.max() - lift.min())))
@@ -183,6 +194,8 @@ class Run:
             "fluid_cells": solver.fluid_cells,
             "steps": solver.steps,
             "time": solver.steps * spec.velocity_lb / scenario.reference_cells,
+            "inlet": solver.edge_scale,
+            "ramp_time": scenario.ramp_steps * spec.velocity_lb / scenario.reference_cells,
             "reference": scenario.reference_name,
             "relaxation_time": solver.relaxation_time,
             "mach": s.mach,

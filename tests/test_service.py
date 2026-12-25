@@ -10,7 +10,8 @@ from fastapi.testclient import TestClient
 from aero.service.app import create_app
 from aero.service.scenarios import Body, Spec, build
 
-SMALL = {"cells": 10, "upstream": 3, "downstream": 6, "height": 5, "reynolds": 60}
+# A sudden start (ramp 0) keeps these tests short. The gradual start has its own tests.
+SMALL = {"cells": 10, "upstream": 3, "downstream": 6, "height": 5, "reynolds": 60, "ramp": 0}
 
 
 @pytest.fixture
@@ -121,7 +122,7 @@ def test_frames_carry_the_solver_fields(client):
     steps, (ux, uy, density, vorticity) = decode(client.get(url + "/frame").content)
     assert steps == 0
     assert ux[mask == 0].mean() == pytest.approx(0.08, rel=1e-6) and (ux[mask > 0] == 0).all()
-    assert abs(uy).max() == pytest.approx(0.02 * 0.08, rel=0.05)     # the initial disturbance
+    assert abs(uy).max() == pytest.approx(0.02 * 0.08, rel=0.05)     # the weak vortex
 
     with client.websocket_connect(url + "/stream") as socket:
         first = socket.receive()
@@ -135,6 +136,49 @@ def test_frames_carry_the_solver_fields(client):
     _, (ux, _, density, vorticity) = decode(client.get(url + "/frame").content)
     assert np.isfinite(vorticity).all() and abs(vorticity).max() > 0
     assert density[mask == 0].min() > 0.9 and density.max() < 1.1
+
+
+def test_the_inlet_speeds_up_along_half_a_cosine(client):
+    # 2.4 lengths per velocity are 2.4 * 10 / 0.08 = 300 steps.
+    run = client.post("/api/runs", json={**SMALL, "ramp": 2.4}).json()
+    url = f"/api/runs/{run['id']}"
+    assert run["inlet"] == 0.0 and run["ramp_time"] == pytest.approx(2.4)
+    _, (ux, uy, _, _) = decode(client.get(url + "/frame").content)
+    # At rest except for the vortex, which has no divergence and so makes no sound.
+    assert np.hypot(ux, uy).max() == pytest.approx(0.02 * 0.08, rel=0.05)
+    stretch = np.gradient(ux.astype(float), axis=1)
+    divergence = stretch + np.gradient(uy.astype(float), axis=0)
+    core = (slice(15, 35), slice(45, 65))         # around the vortex, away from the body
+    assert abs(divergence[core]).max() < 0.02 * abs(stretch[core]).max()
+
+    client.post(url + "/step", json={"steps": 160})
+    info = wait_for(lambda: (i := client.get(url).json())["steps"] == 160 and i)
+    middle = 155 / 300                        # the last chunk of ten was set at step 155
+    assert info["inlet"] == pytest.approx(0.5 * (1 - np.cos(np.pi * middle)), abs=0.02)
+    client.post(url + "/step", json={"steps": 160})
+    info = wait_for(lambda: (i := client.get(url).json())["steps"] == 320 and i)
+    assert info["inlet"] == 1.0
+    assert info["summary"]["window"] is None      # nothing is averaged over the start
+
+
+def test_the_default_start_is_quiet(client):
+    """The measured reason for the ramp: forces without the ringing of a sudden start."""
+    noise = {}
+    for name, ramp in (("sudden", 0), ("gradual", None)):
+        run = client.post("/api/runs", json={**SMALL, "ramp": ramp}).json()
+        url = f"/api/runs/{run['id']}"
+        if ramp is None:
+            # Two periods of the lowest acoustic mode of a tunnel 100 cells long.
+            assert run["ramp_time"] == pytest.approx(round(8 * 3**0.5 * 100) * 0.08 / 10)
+        client.post(url + "/step", json={"steps": 2400})
+        wait_for(lambda url=url: client.get(url).json()["steps"] == 2400, 60)
+        history = client.get(url + "/history").json()
+        drag = np.array(history["drag"])[np.array(history["steps"]) > 1500]
+        # What is left after a moving average over 20 samples is the fast part.
+        smooth = np.convolve(drag, np.ones(20) / 20, mode="valid")
+        noise[name] = float((drag[10:10 + len(smooth)] - smooth).std())
+        client.delete(url)
+    assert noise["gradual"] < 0.05 * noise["sudden"]
 
 
 def test_export_in_three_formats(client):
@@ -172,16 +216,16 @@ def test_experiments_are_stored_and_survive_a_restart(tmp_path):
     with TestClient(create_app(database)) as client:
         run = client.post("/api/runs", json=SMALL).json()
         url = f"/api/runs/{run['id']}"
-        client.post(url + "/step", json={"steps": 300})
-        wait_for(lambda: client.get(url).json()["steps"] == 300)
+        client.post(url + "/step", json={"steps": 600})
+        wait_for(lambda: client.get(url).json()["steps"] == 600)
         saved = client.post(url + "/save", json={"name": "  cylinder at 60  "}).json()
-        assert saved["name"] == "cylinder at 60" and len(saved["history"]["drag"]) == 30
+        assert saved["name"] == "cylinder at 60" and len(saved["history"]["drag"]) == 60
         assert client.post(url + "/save", json={"name": ""}).status_code == 422
     with TestClient(create_app(database)) as client:
         listed = client.get("/api/experiments").json()
         assert [e["name"] for e in listed] == ["cylinder at 60"]
-        assert listed[0]["reynolds"] == 60 and listed[0]["steps"] == 300
-        assert listed[0]["summary"]["drag_mean"] > 0
+        assert listed[0]["reynolds"] == 60 and listed[0]["steps"] == 600
+        assert listed[0]["summary"]["drag_mean"] > 0      # averaged over steps 300 to 600
         one = client.get(f"/api/experiments/{listed[0]['id']}").json()
         assert one["info"]["spec"]["cells"] == 10
         assert client.delete(f"/api/experiments/{listed[0]['id']}").status_code == 204

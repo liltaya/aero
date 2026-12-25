@@ -52,9 +52,15 @@ class Spec(BaseModel):
     height: float = Field(8.0, ge=3.0, le=30.0, description="tunnel height in reference lengths")
     disturbance: float = Field(
         0.02, ge=0.0, le=0.1,
-        description="cross-stream velocity in the initial field, as a share of the inlet "
-                    "velocity; lets a symmetric wake start to shed without waiting for "
-                    "rounding errors to grow",
+        description="speed of a weak vortex placed behind the body in the initial field, as a "
+                    "share of the inlet velocity; lets a symmetric wake start to shed "
+                    "without waiting for rounding errors to grow",
+    )
+    ramp: float | None = Field(
+        None, ge=0.0, le=300.0,
+        description="time over which the inlet and the moving walls speed up from rest, in "
+                    "reference lengths per inlet velocity; 0 starts at full speed, null "
+                    "chooses two periods of the tunnel's lowest acoustic mode",
     )
     length_m: float = Field(0.1, gt=0.0, le=100.0, description="reference length in metres")
     fluid: Literal["air", "water"] = "air"
@@ -83,6 +89,7 @@ class Scenario:
     scales: aero.Scales
     warnings: list[dict]
     blockage: float
+    ramp_steps: int             # the inlet reaches full speed after this many steps
 
 
 def grid(spec: Spec) -> tuple[int, int]:
@@ -167,12 +174,22 @@ def build(spec: Spec) -> Scenario:
     solver = aero.Solver(c)
     solver.set_obstacles(mask)
 
-    # Start from the uniform stream plus a small smooth cross-stream bump behind the body.
+    # A sudden start sends pressure waves through the tunnel that are many times the
+    # dynamic pressure and are reflected by the inlet and the outlet for a long time. So
+    # the fluid starts at rest and the inlet speeds up along half a cosine. Between a
+    # fixed-velocity and a fixed-pressure end the lowest mode has the period
+    # 4 nx / c_s; a ramp of two such periods leaves it unexcited.
+    auto = 8.0 * math.sqrt(3.0) * nx
+    ramp_steps = round(auto if spec.ramp is None else spec.ramp * n / u)
+    start = 0.0 if ramp_steps > 0 else u
+    solver.edge_scale = 0.0 if ramp_steps > 0 else 1.0
+
+    # A weak vortex behind the body. It is free of divergence, so it makes no sound.
     y, x = np.mgrid[0:ny, 0:nx] + 0.5
-    behind = x0 + (body_length(spec.body) + 1.5) * n
-    bump = np.exp(-((x - behind) ** 2 + (y - mid) ** 2) / (2.0 * n * n))
-    solver.initialize_fields(np.ones((ny, nx)), np.full((ny, nx), u),
-                             spec.disturbance * u * bump)
+    sigma = 0.5 * n
+    dx, dy = x - (x0 + (body_length(spec.body) + 1.5) * n), y - mid
+    swirl = spec.disturbance * u * math.exp(0.5) * np.exp(-(dx**2 + dy**2) / (2 * sigma**2))
+    solver.initialize_fields(np.ones((ny, nx)), start - swirl * dy / sigma, swirl * dx / sigma)
 
     fluid = FLUIDS[spec.fluid]
     velocity = spec.reynolds * fluid["viscosity"] / spec.length_m
@@ -192,4 +209,4 @@ def build(spec: Spec) -> Scenario:
                          "text": "The outlet is closer than 8 lengths. It reflects part of "
                                  "the wake, which shows in the forces."})
     return Scenario(solver, mask, float(n), reference_name, 2.0 / (u * u * n), scales,
-                    warnings, blockage)
+                    warnings, blockage, ramp_steps)

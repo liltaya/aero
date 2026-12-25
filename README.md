@@ -62,11 +62,11 @@ Needs a C++20 compiler with OpenMP, CMake 3.24 or newer and Python 3.12 or newer
 
     cmake -S . -B build
     cmake --build build --parallel
-    ctest --test-dir build --output-on-failure     # 26 engine tests
+    ctest --test-dir build --output-on-failure     # 27 engine tests
 
     python -m venv .venv && . .venv/bin/activate
     pip install -e ".[dev,service]"
-    pytest                                         # 21 tests: Python module and service
+    pytest                                         # 23 tests: Python module and service
     python validation/run.py list
     python validation/run.py couette poiseuille taylor-green    # under a minute
     python validation/run.py all                   # about 50 minutes on two cores

@@ -1,6 +1,7 @@
 #include "aero/scaling.hpp"
 
 #include <cmath>
+#include <initializer_list>
 #include <stdexcept>
 
 namespace aero {

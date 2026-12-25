@@ -9,3 +9,6 @@ node_modules/
 dist/
 learning/
 data/
+web/dist/
+web/test-results/
+web/playwright-report/

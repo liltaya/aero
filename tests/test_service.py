@@ -1,0 +1,209 @@
+"""The service: tunnel construction, run control, streaming, export and storage."""
+
+import struct
+import time
+
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+
+from aero.service.app import create_app
+from aero.service.scenarios import Body, Spec, build
+
+SMALL = {"cells": 10, "upstream": 3, "downstream": 6, "height": 5, "reynolds": 60}
+
+
+@pytest.fixture
+def client(tmp_path):
+    with TestClient(create_app(tmp_path / "test.sqlite")) as c:
+        yield c
+
+
+def wait_for(condition, seconds=20.0):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        value = condition()
+        if value:
+            return value
+        time.sleep(0.05)
+    raise AssertionError("timed out")
+
+
+def decode(frame: bytes):
+    magic, version, nx, ny, steps = struct.unpack_from("<4sIIIq", frame)
+    assert magic == b"AERO" and version == 1
+    fields = np.frombuffer(frame, "<f4", offset=24).reshape(4, ny, nx)
+    return steps, fields
+
+
+@pytest.mark.parametrize("kind", ["cylinder", "square", "plate", "aerofoil", "vehicle"])
+def test_every_body_gives_a_tunnel_with_a_body_in_it(kind):
+    scenario = build(Spec(body=Body(kind=kind, naca="2412", angle=5.0), cells=16))
+    mask = scenario.mask
+    assert mask.shape == (scenario.solver.ny, scenario.solver.nx)
+    assert mask.sum() >= 12
+    # Nothing solid touches the inlet, the outlet or the far wall.
+    assert not mask[:, :8].any() and not mask[:, -8:].any() and not mask[-2:].any()
+    assert scenario.solver.step(50) == 50
+
+
+def test_reynolds_number_fixes_the_viscosity():
+    scenario = build(Spec(reynolds=200, cells=20, velocity_lb=0.05))
+    assert scenario.solver.relaxation_time == pytest.approx(0.5 + 3 * 0.05 * 20 / 200)
+    assert scenario.coefficient == pytest.approx(2 / (0.05**2 * 20))
+    # 10 cm in air at Re 200 is 3 cm/s.
+    assert scenario.scales.cell == pytest.approx(0.005)
+
+
+def test_a_polygon_is_placed_and_a_bad_one_is_refused():
+    wedge = Body(kind="polygon", points=[(0, -0.5), (1, 0), (0, 0.5)])
+    scenario = build(Spec(body=wedge, cells=20))
+    assert scenario.mask.sum() == pytest.approx(0.5 * 20 * 20, rel=0.1)
+    with pytest.raises(ValueError, match="no area"):
+        build(Spec(body=Body(kind="polygon", points=[(0, 0), (1, 1), (2, 2)])))
+    with pytest.raises(ValueError, match="does not fit"):
+        build(Spec(body=Body(kind="polygon", points=[(0, -9), (1, 0), (0, 9)])))
+    with pytest.raises(ValueError, match="not a four-digit"):
+        build(Spec(body=Body(kind="aerofoil", naca="2012")))
+
+
+def test_requests_that_cannot_run_are_answered_with_the_reason(client):
+    too_big = client.post("/api/runs", json={"cells": 96, "downstream": 60, "height": 30})
+    assert too_big.status_code == 422 and "limit is 400000" in too_big.text
+    assert client.post("/api/runs", json={"reynolds": -5}).status_code == 422
+    thin = client.post("/api/runs", json={**SMALL, "cells": 8,
+                                          "body": {"kind": "aerofoil", "naca": "0006"}})
+    assert thin.status_code == 422 and "cannot be resolved" in thin.json()["detail"]
+    assert client.get("/api/runs/nope").status_code == 404
+    assert client.get("/api/runs").json() == []
+
+
+def test_warnings_come_with_the_run(client):
+    run = client.post("/api/runs", json={**SMALL, "reynolds": 5000, "velocity_lb": 0.15,
+                                         "height": 3}).json()
+    codes = {w["code"] for w in run["warnings"]}
+    assert {"compressibility", "under-resolved", "no-turbulence-model", "blockage",
+            "short-outlet"} <= codes
+    assert run["state"] == "paused" and run["steps"] == 0
+
+
+def test_a_run_can_be_stepped_started_and_paused(client):
+    run = client.post("/api/runs", json=SMALL).json()
+    url = f"/api/runs/{run['id']}"
+    assert run["grid"] == [100, 50] and run["reference"] == "diameter"
+
+    client.post(url + "/step", json={"steps": 40})
+    info = wait_for(lambda: (i := client.get(url).json())["steps"] == 40 and i)
+    assert info["state"] == "paused" and np.isfinite(info["drag"])
+
+    client.post(url + "/start")
+    wait_for(lambda: client.get(url).json()["steps"] > 1500)
+    info = client.post(url + "/pause").json()
+    steps = wait_for(lambda: (a := client.get(url).json()["steps"]) ==
+                     client.get(url).json()["steps"] and a)
+    time.sleep(0.2)
+    assert client.get(url).json()["steps"] == steps    # really stopped
+    assert client.get(url).json()["drag"] > 0          # after the start-up waves have left
+    assert abs(client.get(url).json()["mass_change"]) < 0.01
+
+    history = client.get(url + "/history").json()
+    assert history["steps"] == sorted(history["steps"]) and len(history["drag"]) > 20
+    assert history["time"][-1] == pytest.approx(history["steps"][-1] * 0.08 / 10)
+
+    assert client.delete(url).status_code == 204
+    assert client.get(url).status_code == 404
+
+
+def test_frames_carry_the_solver_fields(client):
+    run = client.post("/api/runs", json=SMALL).json()
+    url = f"/api/runs/{run['id']}"
+    mask = np.frombuffer(client.get(url + "/mask").content, np.uint8).reshape(50, 100)
+    steps, (ux, uy, density, vorticity) = decode(client.get(url + "/frame").content)
+    assert steps == 0
+    assert ux[mask == 0].mean() == pytest.approx(0.08, rel=1e-6) and (ux[mask > 0] == 0).all()
+    assert abs(uy).max() == pytest.approx(0.02 * 0.08, rel=0.05)     # the initial disturbance
+
+    with client.websocket_connect(url + "/stream") as socket:
+        first = socket.receive()
+        assert decode(first["bytes"])[0] == 0
+        assert socket.receive_json()["id"] == run["id"]
+        client.post(url + "/step", json={"steps": 30})
+        while True:
+            message = socket.receive()
+            if message.get("bytes") and decode(message["bytes"])[0] == 30:
+                break
+    _, (ux, _, density, vorticity) = decode(client.get(url + "/frame").content)
+    assert np.isfinite(vorticity).all() and abs(vorticity).max() > 0
+    assert density[mask == 0].min() > 0.9 and density.max() < 1.1
+
+
+def test_export_in_three_formats(client):
+    run = client.post("/api/runs", json=SMALL).json()
+    url = f"/api/runs/{run['id']}"
+    client.post(url + "/step", json={"steps": 50})
+    wait_for(lambda: client.get(url).json()["steps"] == 50)
+
+    lines = client.get(url + "/export?format=csv").text.strip().split("\n")
+    assert lines[0].startswith("step,time") and len(lines) == 6
+    assert lines[-1].split(",")[0] == "50"
+
+    exported = client.get(url + "/export?format=json").json()
+    assert exported["run"]["spec"]["reynolds"] == 60 and len(exported["history"]["drag"]) == 5
+
+    vtk = client.get(url + "/export?format=vtk").content
+    head, rest = vtk.split(b"VECTORS velocity float\n", 1)
+    assert b"DIMENSIONS 100 50 1" in head and b"POINT_DATA 5000" in head
+    velocity = np.frombuffer(rest[: 5000 * 12], ">f4").reshape(50, 100, 3)
+    # In units of the inlet velocity, and the same numbers the stream carries.
+    _, (ux, uy, _, _) = decode(client.get(url + "/frame").content)
+    np.testing.assert_allclose(velocity[..., 0], ux / 0.08, rtol=1e-5, atol=1e-6)
+    np.testing.assert_allclose(velocity[..., 1], uy / 0.08, rtol=1e-5, atol=1e-6)
+    assert (velocity[..., 2] == 0).all()
+    assert rest.count(b"SCALARS") == 3
+    assert client.get(url + "/export?format=xml").status_code == 422
+
+    client.post(url + "/start")
+    assert client.get(url + "/export?format=csv").status_code == 409
+    client.post(url + "/pause")
+
+
+def test_experiments_are_stored_and_survive_a_restart(tmp_path):
+    database = tmp_path / "lab.sqlite"
+    with TestClient(create_app(database)) as client:
+        run = client.post("/api/runs", json=SMALL).json()
+        url = f"/api/runs/{run['id']}"
+        client.post(url + "/step", json={"steps": 300})
+        wait_for(lambda: client.get(url).json()["steps"] == 300)
+        saved = client.post(url + "/save", json={"name": "  cylinder at 60  "}).json()
+        assert saved["name"] == "cylinder at 60" and len(saved["history"]["drag"]) == 30
+        assert client.post(url + "/save", json={"name": ""}).status_code == 422
+    with TestClient(create_app(database)) as client:
+        listed = client.get("/api/experiments").json()
+        assert [e["name"] for e in listed] == ["cylinder at 60"]
+        assert listed[0]["reynolds"] == 60 and listed[0]["steps"] == 300
+        assert listed[0]["summary"]["drag_mean"] > 0
+        one = client.get(f"/api/experiments/{listed[0]['id']}").json()
+        assert one["info"]["spec"]["cells"] == 10
+        assert client.delete(f"/api/experiments/{listed[0]['id']}").status_code == 204
+        assert client.get("/api/experiments").json() == []
+        assert client.get(f"/api/experiments/{listed[0]['id']}").status_code == 404
+
+
+def test_only_a_few_runs_at_once(client):
+    ids = [client.post("/api/runs", json=SMALL).json()["id"] for _ in range(3)]
+    refused = client.post("/api/runs", json=SMALL)
+    assert refused.status_code == 409 and "Delete one" in refused.json()["detail"]
+    client.delete(f"/api/runs/{ids[0]}")
+    assert client.post("/api/runs", json=SMALL).status_code == 201
+
+
+def test_a_diverged_run_says_so_and_stops(client):
+    run = client.post("/api/runs", json={**SMALL, "reynolds": 20000, "velocity_lb": 0.29}).json()
+    url = f"/api/runs/{run['id']}"
+    client.post(url + "/start")
+    info = wait_for(lambda: (i := client.get(url).json())["state"] == "diverged" and i, 60)
+    steps = info["steps"]
+    client.post(url + "/start")
+    client.post(url + "/step", json={"steps": 10})
+    time.sleep(0.3)
+    assert client.get(url).json()["steps"] == steps

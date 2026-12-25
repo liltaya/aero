@@ -19,7 +19,7 @@ anything that claims industrial accuracy.
 |---|---|---|
 | 1 | Environment, method choice, structure | done: [ADR 1](adr/0001-lattice-boltzmann.md), [ADR 2](adr/0002-two-dimensions-first.md) |
 | 2 | 2D engine, tests, Python module, validation | done: [validation](validation.md) |
-| 3 | Service: runs, streaming, storage, export (CSV, JSON, VTK) | not started |
+| 3 | Service: runs, streaming, storage, export (CSV, JSON, VTK) | done: [service](service.md) |
 | 4 | Interface: tunnel view, parameters, metrics, timeline | not started |
 | 5 | 3D solver, if phase 2 holds up under review | not started |
 | 6 | Parameter sweeps, side-by-side comparison | not started |

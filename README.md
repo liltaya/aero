@@ -11,18 +11,19 @@ The picture is a field from the solver: the end of the Re = 100 benchmark run in
 
 ## State
 
-This is the first milestone. It contains the solver and its evidence, and no
-interface yet.
+The solver and its evidence are in place, and a local service runs it as a wind
+tunnel. There is no graphical interface yet.
 
 | Exists and is tested | Does not exist yet |
 |---|---|
-| 2D solver (D2Q9, two relaxation times), OpenMP | web service and interface |
+| 2D solver (D2Q9, two relaxation times), OpenMP | graphical interface |
 | walls, moving walls, velocity inlet, pressure outlet, periodic edges | 3D solver |
 | obstacles from a mask: circle, polygon, NACA four-digit sections | STL and OBJ import |
 | lift and drag by momentum exchange | curved boundaries of second order |
-| conversion from physical to lattice units with warnings | experiment storage, sweeps, export |
+| conversion from physical to lattice units with warnings | parameter sweeps |
 | Python module `aero` | turbulence model (none is planned) |
 | six validation cases with stored results | |
+| service: tunnel runs, live field stream, CSV, JSON and VTK export, saved experiments | |
 
 ## Results
 
@@ -64,12 +65,20 @@ Needs a C++20 compiler with OpenMP, CMake 3.24 or newer and Python 3.12 or newer
     ctest --test-dir build --output-on-failure     # 26 engine tests
 
     python -m venv .venv && . .venv/bin/activate
-    pip install -e ".[dev]"
-    pytest                                         # 6 tests of the Python module
+    pip install -e ".[dev,service]"
+    pytest                                         # 21 tests: Python module and service
     python validation/run.py list
     python validation/run.py couette poiseuille taylor-green    # under a minute
     python validation/run.py all                   # about 50 minutes on two cores
     python validation/report.py                    # rebuilds docs/validation.md
+
+## The tunnel service
+
+    python -m aero.service                         # http://127.0.0.1:8000
+
+It builds a tunnel around a body (cylinder, square, plate, NACA section, car outline or
+a polygon), advances it in a background thread, streams the fields over a WebSocket and
+stores experiments in SQLite. Endpoints and the frame layout: [docs/service.md](docs/service.md).
 
 ## A first flow
 
@@ -100,6 +109,7 @@ vorticity = solver.vorticity()          # shape (ny, nx)
 - [Architecture](docs/architecture.md)
 - [The numerical method, its assumptions and limits](docs/numerical-methods/lattice-boltzmann.md)
 - [Validation](docs/validation.md)
+- [The service and its API](docs/service.md)
 - Decisions: [lattice Boltzmann](docs/adr/0001-lattice-boltzmann.md),
   [2D first](docs/adr/0002-two-dimensions-first.md)
 

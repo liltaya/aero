@@ -11,7 +11,8 @@ a user ever sees is read from the engine's fields.
       tests/         GoogleTest: exact flows, conservation, boundaries
       benchmarks/    throughput in cell updates per second
     bindings/      pybind11 module aero._engine
-    aero/          Python package (today: the engine's interface)
+    aero/          Python package: the engine's interface
+      service/       tunnel scenarios, runs, storage, export, HTTP and WebSocket API
     validation/    cases, reference data with sources, results as JSON
     tests/         pytest for the Python module
     docs/          method, decisions, generated validation page
@@ -44,11 +45,19 @@ that is not positive, a value that is not finite) stops and sets `diverged`.
 `(ny, nx)`. `step` releases the interpreter lock, so a server can stream frames from
 another thread while the solver runs.
 
+## Service
+
+`aero.service` is one FastAPI process. Each run owns a solver and a worker thread that
+advances it ten steps at a time, records the force coefficients and, at most fifteen
+times a second, copies the fields into a binary frame. Request handlers and the
+WebSocket only read that frame and the history under a lock; they never touch the
+solver while it steps. Experiments go into one SQLite file through the standard
+library. Details: [service.md](service.md).
+
 ## What is not built yet
 
 | Part | Planned shape | Depends on |
 |---|---|---|
-| Service | FastAPI process that owns solver runs, streams fields over a WebSocket as binary frames, stores experiments in SQLite | nothing more from the engine |
 | Interface | React and TypeScript; the field is drawn as a texture from the streamed arrays; tracers are advected through the computed velocity and labelled as visualization | service |
 | 3D solver | D3Q19 with the same link-wise boundaries, validated on its own | 2D results holding up |
 | Curved boundaries | interpolated bounce-back for second-order forces on round bodies | needs its own validation |
@@ -59,5 +68,6 @@ Nothing in this table exists in the repository. The readme lists the same gaps.
 
 Runtime: a C++20 compiler, OpenMP, Python 3.12 or newer, NumPy. Build: CMake,
 pybind11, scikit-build-core. Tests: GoogleTest (fetched with a pinned hash), pytest.
-Figures: matplotlib. Eigen, SQLAlchemy and a database are not used by anything that
-exists so far and are not installed.
+Service: FastAPI, uvicorn, websockets; SQLite through the standard library. Figures:
+matplotlib. Eigen and SQLAlchemy are not used by anything that exists and are not
+installed.

@@ -13,6 +13,7 @@ a user ever sees is read from the engine's fields.
     bindings/      pybind11 module aero._engine
     aero/          Python package: the engine's interface
       service/       tunnel scenarios, runs, storage, export, HTTP and WebSocket API
+    web/           the page: React and TypeScript, built with Vite
     validation/    cases, reference data with sources, results as JSON
     tests/         pytest for the Python module
     docs/          method, decisions, generated validation page
@@ -54,11 +55,20 @@ WebSocket only read that frame and the history under a lock; they never touch th
 solver while it steps. Experiments go into one SQLite file through the standard
 library. Details: [service.md](service.md).
 
+## Interface
+
+`web/` is a single page in React and strict TypeScript with no other runtime
+dependency. It keeps the description of the tunnel being edited, the state the service
+reports, and the latest frame. Frames bypass React: they are decoded into typed arrays
+and painted straight onto a canvas, so more than twenty megabytes a second at the default size do not pass through
+component state. Three.js, a state library and a CSS framework from the original list
+were left out because a plane section needs none of them. Details:
+[interface.md](interface.md).
+
 ## What is not built yet
 
 | Part | Planned shape | Depends on |
 |---|---|---|
-| Interface | React and TypeScript; the field is drawn as a texture from the streamed arrays; tracers are advected through the computed velocity and labelled as visualization | service |
 | 3D solver | D3Q19 with the same link-wise boundaries, validated on its own | 2D results holding up |
 | Curved boundaries | interpolated bounce-back for second-order forces on round bodies | needs its own validation |
 

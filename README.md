@@ -11,19 +11,24 @@ The picture is a field from the solver: the end of the Re = 100 benchmark run in
 
 ## State
 
-The solver and its evidence are in place, and a local service runs it as a wind
-tunnel. There is no graphical interface yet.
+The solver, a local service and a first interface are in place: a plane wind tunnel
+in the browser, fed only by computed fields.
+
+![The interface with a cylinder at Re = 150](docs/figures/interface.png)
+
+This is a screenshot taken by the end-to-end test of the running program.
 
 | Exists and is tested | Does not exist yet |
 |---|---|
-| 2D solver (D2Q9, two relaxation times), OpenMP | graphical interface |
-| walls, moving walls, velocity inlet, pressure outlet, periodic edges | 3D solver |
-| obstacles from a mask: circle, polygon, NACA four-digit sections | STL and OBJ import |
-| lift and drag by momentum exchange | curved boundaries of second order |
-| conversion from physical to lattice units with warnings | parameter sweeps |
-| Python module `aero` | turbulence model (none is planned) |
+| 2D solver (D2Q9, two relaxation times), OpenMP | 3D solver |
+| walls, moving walls, velocity inlet, pressure outlet, periodic edges | STL and OBJ import |
+| obstacles from a mask: circle, polygon, NACA four-digit sections | curved boundaries of second order |
+| lift and drag by momentum exchange | parameter sweeps |
+| conversion from physical to lattice units with warnings | turbulence model (none is planned) |
+| Python module `aero` | |
 | six validation cases with stored results | |
 | service: tunnel runs, live field stream, CSV, JSON and VTK export, saved experiments | |
+| interface: tunnel view, parameters, measurements, force history, comparison of saved runs | |
 
 ## Results
 
@@ -72,13 +77,17 @@ Needs a C++20 compiler with OpenMP, CMake 3.24 or newer and Python 3.12 or newer
     python validation/run.py all                   # about 50 minutes on two cores
     python validation/report.py                    # rebuilds docs/validation.md
 
-## The tunnel service
+## The laboratory
 
-    python -m aero.service                         # http://127.0.0.1:8000
+    cd web && npm ci && npm run build && cd ..     # once, needs Node 22
+    python -m aero.service                         # open http://127.0.0.1:8000
 
-It builds a tunnel around a body (cylinder, square, plate, NACA section, car outline or
-a polygon), advances it in a background thread, streams the fields over a WebSocket and
-stores experiments in SQLite. Endpoints and the frame layout: [docs/service.md](docs/service.md).
+The service builds a tunnel around a body (cylinder, square, plate, NACA section or a
+car outline), advances it in a background thread, streams the fields to the page and
+stores experiments in SQLite. It listens on the loopback address only.
+
+- [The interface](docs/interface.md): what is drawn and what is not
+- [The service](docs/service.md): endpoints, frame layout, start-up, limits
 
 ## A first flow
 
@@ -110,6 +119,7 @@ vorticity = solver.vorticity()          # shape (ny, nx)
 - [The numerical method, its assumptions and limits](docs/numerical-methods/lattice-boltzmann.md)
 - [Validation](docs/validation.md)
 - [The service and its API](docs/service.md)
+- [The interface](docs/interface.md)
 - Decisions: [lattice Boltzmann](docs/adr/0001-lattice-boltzmann.md),
   [2D first](docs/adr/0002-two-dimensions-first.md)
 

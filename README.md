@@ -63,13 +63,19 @@ More in [docs/numerical-methods/lattice-boltzmann.md](docs/numerical-methods/lat
 
 ## Build and run
 
-Needs a C++20 compiler with OpenMP, CMake 3.24 or newer and Python 3.12 or newer.
+Needs a C++20 compiler, Python 3.12 or newer and, for the interface, Node 22. OpenMP is
+used when it is installed; without it the solver runs on one thread.
+
+On a Mac: `xcode-select --install` for the compiler, then
+`brew install python@3.13 node libomp`. The system's own `python3` is too old, and
+there is no command called `python` or `pip` until the virtual environment below is
+active.
 
     cmake -S . -B build
     cmake --build build --parallel
     ctest --test-dir build --output-on-failure     # 27 engine tests
 
-    python -m venv .venv && . .venv/bin/activate
+    python3 -m venv .venv && . .venv/bin/activate   # python3.13 on a Mac with Homebrew
     pip install -e ".[dev,service]"
     pytest                                         # 23 tests: Python module and service
     python validation/run.py list
@@ -79,6 +85,7 @@ Needs a C++20 compiler with OpenMP, CMake 3.24 or newer and Python 3.12 or newer
 
 ## The laboratory
 
+    . .venv/bin/activate                           # the environment from "Build and run"
     cd web && npm ci && npm run build && cd ..     # once, needs Node 22
     python -m aero.service                         # open http://127.0.0.1:8000
 

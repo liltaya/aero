@@ -1,0 +1,10 @@
+build/
+.venv/
+__pycache__/
+*.egg-info/
+*.so
+.pytest_cache/
+.ruff_cache/
+node_modules/
+dist/
+learning/

@@ -1,0 +1,63 @@
+# Architecture
+
+One sentence: a C++ engine advances the flow, a Python module drives it, and everything
+a user ever sees is read from the engine's fields.
+
+    engine/        C++20 library, no dependencies besides OpenMP
+      lattice.hpp    the nine velocities, weights, equilibrium
+      solver.*       streaming, collision, boundaries, forces
+      geometry.*     circle, polygon, NACA sections onto a cell mask
+      scaling.*      physical units to lattice units, warnings
+      tests/         GoogleTest: exact flows, conservation, boundaries
+      benchmarks/    throughput in cell updates per second
+    bindings/      pybind11 module aero._engine
+    aero/          Python package (today: the engine's interface)
+    validation/    cases, reference data with sources, results as JSON
+    tests/         pytest for the Python module
+    docs/          method, decisions, generated validation page
+
+## Engine
+
+`Solver` owns two copies of the populations, stored direction by direction
+(`f[direction][cell]`). A step reads from one copy and writes the other, then they swap.
+Streaming and collision are fused: for every fluid cell the loop pulls the nine arriving
+populations, takes density and velocity, relaxes, and writes the result.
+
+Cells are sorted once, when the mask is set:
+
+- interior cells have nine fluid neighbours and take the short path without any tests;
+- boundary cells touch an edge or a solid and decide link by link where a population
+  comes from;
+- solid cells are skipped.
+
+Rows are distributed over threads with a static schedule. No thread writes a cell that
+another reads in the same step, so the fields are identical for any thread count. A test
+compares one thread with two, bit for bit.
+
+The engine never throws inside a step. A configuration that cannot run is refused in
+the constructor. A run that becomes unphysical (speed at the speed of sound, a density
+that is not positive, a value that is not finite) stops and sets `diverged`.
+
+## Python module
+
+`aero.Solver` wraps the engine one to one. Fields come back as copies shaped
+`(ny, nx)`. `step` releases the interpreter lock, so a server can stream frames from
+another thread while the solver runs.
+
+## What is not built yet
+
+| Part | Planned shape | Depends on |
+|---|---|---|
+| Service | FastAPI process that owns solver runs, streams fields over a WebSocket as binary frames, stores experiments in SQLite | nothing more from the engine |
+| Interface | React and TypeScript; the field is drawn as a texture from the streamed arrays; tracers are advected through the computed velocity and labelled as visualization | service |
+| 3D solver | D3Q19 with the same link-wise boundaries, validated on its own | 2D results holding up |
+| Curved boundaries | interpolated bounce-back for second-order forces on round bodies | needs its own validation |
+
+Nothing in this table exists in the repository. The readme lists the same gaps.
+
+## Dependencies
+
+Runtime: a C++20 compiler, OpenMP, Python 3.12 or newer, NumPy. Build: CMake,
+pybind11, scikit-build-core. Tests: GoogleTest (fetched with a pinned hash), pytest.
+Figures: matplotlib. Eigen, SQLAlchemy and a database are not used by anything that
+exists so far and are not installed.

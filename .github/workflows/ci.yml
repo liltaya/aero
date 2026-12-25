@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  engine:
+    name: Engine (${{ matrix.compiler }}${{ matrix.sanitize && ', sanitizers' || '' }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { compiler: g++, sanitize: false }
+          - { compiler: clang++, sanitize: false }
+          - { compiler: clang++, sanitize: true }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OpenMP for Clang
+        run: sudo apt-get update && sudo apt-get install -y libomp-dev
+      - name: Configure
+        run: >
+          cmake -S . -B build -DCMAKE_CXX_COMPILER=${{ matrix.compiler }}
+          -DCMAKE_BUILD_TYPE=${{ matrix.sanitize && 'RelWithDebInfo' || 'Release' }}
+          -DENABLE_SANITIZERS=${{ matrix.sanitize && 'ON' || 'OFF' }}
+          -DAERO_OPENMP=${{ matrix.sanitize && 'OFF' || 'ON' }}
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+  python:
+    name: Python module and quick validation
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -e ".[dev]"
+      - name: Lint
+        run: ruff check .
+      - name: Test
+        run: pytest
+      - name: Exact-solution cases
+        run: python validation/run.py couette poiseuille taylor-green

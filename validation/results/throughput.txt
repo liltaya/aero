@@ -1,0 +1,3 @@
+1024 x 512 cells, 200 steps, 1 threads: 4.145 s, 24.9 million cell updates per second
+1024 x 512 cells, 200 steps, 2 threads: 3.210 s, 32.1 million cell updates per second
+880 x 164 cells, 1000 steps, 2 threads: 4.016 s, 35.7 million cell updates per second

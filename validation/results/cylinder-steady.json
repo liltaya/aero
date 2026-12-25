@@ -1,0 +1,74 @@
+{
+  "case": "cylinder-steady",
+  "command": "python validation/run.py cylinder-steady",
+  "wall_time_s": 768.0,
+  "environment": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "logical_cores": 2,
+    "compiler": "c++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+    "python": "3.13.18",
+    "aero": "0.1.0"
+  },
+  "reference": {
+    "reynolds": 20,
+    "U": 0.3,
+    "drag": 5.57953523384,
+    "lift": 0.010618948146,
+    "pressure_difference": 0.11752016697,
+    "note": "steady flow; values of Nabh (1998) as listed on the FeatFlow page"
+  },
+  "peak_velocity_lb": 0.05,
+  "runs": [
+    {
+      "cells_per_diameter": 10,
+      "grid": [
+        220,
+        41
+      ],
+      "steps": 59400,
+      "relaxation_time": 0.55,
+      "diverged": false,
+      "drag": 5.735225599731964,
+      "lift": 0.01251189143795628,
+      "pressure_difference": 0.11247620937806516,
+      "drag_error_percent": 2.790382341305042,
+      "pressure_error_percent": -4.291993214426293,
+      "lift_difference": 0.0018929432919562797
+    },
+    {
+      "cells_per_diameter": 20,
+      "grid": [
+        440,
+        82
+      ],
+      "steps": 118800,
+      "relaxation_time": 0.6,
+      "diverged": false,
+      "drag": 5.688967792631386,
+      "lift": 0.011113771562163421,
+      "pressure_difference": 0.1158661788305402,
+      "drag_error_percent": 1.9613203287556225,
+      "pressure_error_percent": -1.4074079216395474,
+      "lift_difference": 0.0004948234161634216
+    },
+    {
+      "cells_per_diameter": 40,
+      "grid": [
+        880,
+        164
+      ],
+      "steps": 171600,
+      "relaxation_time": 0.7,
+      "diverged": false,
+      "drag": 5.668332404207235,
+      "lift": 0.011395173385926327,
+      "pressure_difference": 0.11730349415216071,
+      "drag_error_percent": 1.591479695811926,
+      "pressure_error_percent": -0.18437075391035673,
+      "lift_difference": 0.0007762252399263272
+    }
+  ],
+  "passed": true,
+  "criterion": "drag within 2 % of the reference at 40 cells per diameter",
+  "note": "The cylinder is a staircase of cells, so its effective diameter is known to about one cell. Lift is two orders smaller than drag here and is reported, not judged."
+}

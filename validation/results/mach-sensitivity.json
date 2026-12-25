@@ -1,0 +1,50 @@
+{
+  "case": "mach-sensitivity",
+  "command": "python validation/run.py mach-sensitivity",
+  "wall_time_s": 577.0,
+  "environment": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "logical_cores": 2,
+    "compiler": "c++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+    "python": "3.13.18",
+    "aero": "0.1.0"
+  },
+  "runs": [
+    {
+      "case": "cavity, 128 cells",
+      "velocity_lb": 0.1,
+      "mach": 0.17320508075688773,
+      "steps": 138240,
+      "max_difference": 0.005005825615913145,
+      "minimum_u": -0.2105672639989019
+    },
+    {
+      "case": "cavity, 128 cells",
+      "velocity_lb": 0.05,
+      "mach": 0.08660254037844387,
+      "steps": 350720,
+      "max_difference": 0.005070313597867776,
+      "minimum_u": -0.2108236852174515
+    },
+    {
+      "case": "cylinder Re 20, 20 cells per diameter",
+      "velocity_lb": 0.05,
+      "mach": 0.08660254037844387,
+      "steps": 118800,
+      "drag": 5.688967792631386,
+      "drag_error_percent": 1.9613203287556225,
+      "pressure_error_percent": -1.4074079216395474
+    },
+    {
+      "case": "cylinder Re 20, 20 cells per diameter",
+      "velocity_lb": 0.025,
+      "mach": 0.04330127018922193,
+      "steps": 198000,
+      "drag": 5.65104765213945,
+      "drag_error_percent": 1.2816913112355,
+      "pressure_error_percent": -2.1316394843857056
+    }
+  ],
+  "passed": true,
+  "criterion": "none: this case measures how much of the remaining difference depends on the Mach number"
+}

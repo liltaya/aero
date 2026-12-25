@@ -1,0 +1,8 @@
+{
+  "source": "U. Ghia, K. N. Ghia, C. T. Shin, High-Re solutions for incompressible flow using the Navier-Stokes equations and a multigrid method, Journal of Computational Physics 48(3), 387-411 (1982), Table I, column Re = 100",
+  "transcription": "https://gist.github.com/ivan-pi/3e9326d18a366ffe6a8e5bfda6353219",
+  "quantity": "horizontal velocity u / U_lid on the vertical line through the centre of the cavity",
+  "reynolds": 100,
+  "y": [1.0, 0.9766, 0.9688, 0.9609, 0.9531, 0.8516, 0.7344, 0.6172, 0.5, 0.4531, 0.2813, 0.1719, 0.1016, 0.0703, 0.0625, 0.0547, 0.0],
+  "u": [1.0, 0.84123, 0.78871, 0.73722, 0.68717, 0.23151, 0.00332, -0.13641, -0.20581, -0.2109, -0.15662, -0.1015, -0.06434, -0.04775, -0.04192, -0.03717, 0.0]
+}

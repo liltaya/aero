@@ -1,0 +1,51 @@
+{
+  "case": "taylor-green",
+  "command": "python validation/run.py taylor-green",
+  "wall_time_s": 37.9,
+  "environment": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "logical_cores": 2,
+    "compiler": "c++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+    "python": "3.13.18",
+    "aero": "0.1.0"
+  },
+  "exact": "u = -A cos(kx) sin(ky) exp(-2 nu k^2 t), v = A sin(kx) cos(ky) exp(-2 nu k^2 t)",
+  "scaling": "diffusive: velocity falls with 1/N, steps grow with N^2",
+  "runs": [
+    {
+      "cells": 32,
+      "steps": 400,
+      "relative_l2_error": 0.004667377234740837,
+      "decay_of_amplitude": 0.5396414858162972,
+      "relative_mass_change": -4.063416270128073e-14
+    },
+    {
+      "cells": 64,
+      "steps": 1600,
+      "relative_l2_error": 0.0011340732198334505,
+      "decay_of_amplitude": 0.5396414858162972,
+      "relative_mass_change": -1.5942802633617248e-13
+    },
+    {
+      "cells": 128,
+      "steps": 6400,
+      "relative_l2_error": 0.00028192678850476967,
+      "decay_of_amplitude": 0.5396414858162972,
+      "relative_mass_change": -6.460387780293786e-13
+    },
+    {
+      "cells": 256,
+      "steps": 25600,
+      "relative_l2_error": 7.056563834507504e-05,
+      "decay_of_amplitude": 0.5396414858162972,
+      "relative_mass_change": -2.5848212459322895e-12
+    }
+  ],
+  "observed_orders": [
+    2.0410982871270917,
+    2.0081213153493387,
+    1.998282823364218
+  ],
+  "passed": true,
+  "criterion": "observed order between 1.8 and 2.2 for every doubling"
+}

@@ -29,7 +29,8 @@ side, plate height, chord, or the height of the car outline. Coefficients are al
 formed with the full inlet velocity, also during the ramp.
 
 Why the ramp: a body that appears in a stream at full speed sends out pressure waves
-of about 14 times the dynamic pressure at the default settings. The inlet fixes the
+of about 14 times the dynamic pressure at the default settings (the piston estimate
+`2 c_s / u`). The inlet fixes the
 velocity and the outlet the pressure, so both reflect them and they ring for a long
 time. Measured on the default cylinder at Re 150, between 25 and 40 time units: the fast
 part of the drag coefficient (what a moving average over one time unit removes) has a

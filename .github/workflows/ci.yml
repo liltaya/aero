@@ -75,3 +75,28 @@ jobs:
       - name: End to end against the real service
         working-directory: web
         run: npx playwright install --with-deps chromium && npm run e2e
+
+  macos:
+    name: macOS (Apple Clang, without and with OpenMP)
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Engine without OpenMP
+        run: |
+          cmake -S . -B build/plain -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/plain --parallel
+          ctest --test-dir build/plain --output-on-failure
+      - name: Engine with Homebrew's OpenMP
+        run: |
+          brew install libomp
+          cmake -S . -B build/omp -DCMAKE_BUILD_TYPE=Release | tee configure.log
+          grep "OpenMP .* found" configure.log
+          cmake --build build/omp --parallel
+          ctest --test-dir build/omp --output-on-failure
+      - name: Python module and service
+        run: |
+          pip install -e ".[dev,service]"
+          pytest

@@ -16,9 +16,23 @@ target_compile_options(
         -Wall -Wextra -Wpedantic -Wshadow -Wconversion
 )
 
+# OpenMP is used when it is there. Apple's compiler ships without it, so the engine
+# then runs on one thread; `brew install libomp` adds it.
 if(AERO_OPENMP)
-    find_package(OpenMP REQUIRED)
-    target_link_libraries(aero_engine PUBLIC OpenMP::OpenMP_CXX)
+    if(APPLE AND NOT DEFINED OpenMP_ROOT)
+        foreach(prefix /opt/homebrew/opt/libomp /usr/local/opt/libomp)
+            if(EXISTS ${prefix}/include/omp.h)
+                set(OpenMP_ROOT ${prefix})
+            endif()
+        endforeach()
+    endif()
+    find_package(OpenMP COMPONENTS CXX)
+    if(OpenMP_CXX_FOUND)
+        target_link_libraries(aero_engine PUBLIC OpenMP::OpenMP_CXX)
+        message(STATUS "AERO: OpenMP ${OpenMP_CXX_VERSION} found, the solver uses all cores")
+    else()
+        message(STATUS "AERO: OpenMP not found, the solver runs on one thread")
+    endif()
 endif()
 
 if(ENABLE_SANITIZERS)

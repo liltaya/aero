@@ -61,6 +61,11 @@ public:
         std::span<const double> density, std::span<const double> ux, std::span<const double> uy
     );
 
+    // Multiplies the velocity of every wall and velocity edge. Raising it from 0 to 1
+    // over many steps starts a flow without the pressure waves of a sudden start.
+    void set_edge_scale(double scale);
+    double edge_scale() const { return edge_scale_; }
+
     // Advances by up to `steps`. Stops at the first step in which a velocity reaches the
     // speed of sound or a value is not finite, and returns the number of steps done.
     std::int64_t step(std::int64_t steps = 1);
@@ -113,6 +118,7 @@ private:
 
     std::size_t fluid_cells_ = 0;
     std::int64_t steps_ = 0;
+    double edge_scale_ = 1.0;
     bool diverged_ = false;
     Force force_;
 };

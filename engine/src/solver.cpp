@@ -174,6 +174,21 @@ void Solver::set_obstacles(std::span<const std::uint8_t> mask) {
     write_equilibrium();
 }
 
+void Solver::set_edge_scale(double scale) {
+    require(std::isfinite(scale) && scale >= 0.0, "the edge scale must be zero or positive");
+    for (const Edge* e : {&config_.left, &config_.right, &config_.bottom, &config_.top}) {
+        const auto fast = [&](double ux, double uy) {
+            return scale * scale * (ux * ux + uy * uy) >= sound_speed_squared;
+        };
+        bool too_fast = fast(e->ux, e->uy);
+        for (std::size_t k = 0; k < e->profile_ux.size(); ++k) {
+            too_fast = too_fast || fast(e->profile_ux[k], e->profile_uy[k]);
+        }
+        require(!too_fast, "the scaled edge velocity must be below the speed of sound");
+    }
+    edge_scale_ = scale;
+}
+
 void Solver::initialize(double density, double ux, double uy) {
     require(std::isfinite(density) && density > 0.0, "density must be positive");
     require(
@@ -240,6 +255,7 @@ std::int64_t Solver::step(std::int64_t steps) {
     const double gy = config_.force_y;
     const double wp = omega_plus_;
     const double wm = omega_minus_;
+    const double ramp = edge_scale_;
 #ifdef _OPENMP
     const int threads = config_.threads > 0 ? config_.threads : omp_get_max_threads();
 #endif
@@ -371,7 +387,8 @@ std::int64_t Solver::step(std::int64_t steps) {
                                 wy = 0.5 * (edge_uy_[s][static_cast<std::size_t>(k0)]
                                     + edge_uy_[s][static_cast<std::size_t>(k1)]);
                             }
-                            f[i] = out + 6.0 * weight[ii] * rho_[c] * (cx[ii] * wx + cy[ii] * wy);
+                            f[i] = out
+                                + 6.0 * weight[ii] * rho_[c] * (cx[ii] * wx + cy[ii] * wy) * ramp;
                         }
                     }
                 }

@@ -86,6 +86,36 @@ TEST(BoundaryTest, VorticityOfAShearFlowIsMinusItsGradient) {
     }
 }
 
+TEST(BoundaryTest, EdgeScaleMultipliesTheWallVelocity) {
+    const int ny = 16;
+    const auto run = [&](double scale, int changes) {
+        Config config = channel(4, ny, 0.1);
+        config.top.ux = 0.06;
+        Solver solver(config);
+        // Reaching the scale in several jumps or in one must end in the same steady flow.
+        for (int k = 1; k <= changes; ++k) {
+            solver.set_edge_scale(scale * k / changes);
+            solver.step(100);
+        }
+        solver.step(12000);
+        return solver.velocity_x()[at(solver, 2, ny - 1)];
+    };
+    const double full = 0.06 * (ny - 0.5) / ny;
+    EXPECT_NEAR(run(1.0, 1), full, 1e-12);
+    EXPECT_NEAR(run(0.5, 1), 0.5 * full, 1e-12);
+    EXPECT_NEAR(run(0.5, 5), 0.5 * full, 1e-12);
+    EXPECT_NEAR(run(0.0, 1), 0.0, 1e-15);
+
+    Config config = channel(4, ny, 0.1);
+    config.top.ux = 0.3;
+    Solver solver(config);
+    EXPECT_EQ(solver.edge_scale(), 1.0);
+    EXPECT_THROW(solver.set_edge_scale(-0.1), std::invalid_argument);
+    EXPECT_THROW(solver.set_edge_scale(NAN), std::invalid_argument);
+    EXPECT_THROW(solver.set_edge_scale(2.0), std::invalid_argument);  // 0.6 is supersonic
+    EXPECT_EQ(solver.edge_scale(), 1.0);
+}
+
 TEST(BoundaryTest, ADivergingRunStopsAndSaysSo) {
     const int nx = 64, ny = 32;
     Config config = channel(nx, ny, 1e-5);

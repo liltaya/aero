@@ -111,6 +111,7 @@ PYBIND11_MODULE(_engine, m) {
             py::gil_scoped_release release;
             return s.step(steps);
         }, py::arg("steps") = 1)
+        .def_property("edge_scale", &Solver::edge_scale, &Solver::set_edge_scale)
         .def_property_readonly("nx", &Solver::nx)
         .def_property_readonly("ny", &Solver::ny)
         .def_property_readonly("steps", &Solver::steps)

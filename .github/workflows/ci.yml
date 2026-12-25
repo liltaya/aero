@@ -47,3 +47,31 @@ jobs:
         run: pytest
       - name: Exact-solution cases
         run: python validation/run.py couette poiseuille taylor-green
+
+  interface:
+    name: Interface (unit tests, build, end to end)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install the service
+        run: pip install -e ".[service]"
+      - name: Install the interface
+        working-directory: web
+        run: npm ci
+      - name: Types and unit tests
+        working-directory: web
+        run: npm run check && npm test
+      - name: Build
+        working-directory: web
+        run: npm run build
+      - name: End to end against the real service
+        working-directory: web
+        run: npx playwright install --with-deps chromium && npm run e2e

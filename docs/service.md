@@ -38,6 +38,12 @@ standard deviation of 0.34 after a sudden start and 0.0015 after the ramp. Both 
 arrive at the same shedding frequency (Strouhal number 0.2005 and 0.2006).
 `tests/test_service.py::test_the_default_start_is_quiet` keeps this true.
 
+What remains after the ramp is a slow swing of the drag with the period of that lowest
+mode (about 12 time units in the default tunnel): a standard deviation of 0.07 in the
+drag coefficient between 25 and 40 time units, before shedding has started. It decays
+slowly. The two-relaxation-time model has no separate control over the damping of
+sound, so this is a property of the present solver and not hidden by filtering.
+
 ## Endpoints
 
 | Method and path | Purpose |

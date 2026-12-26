@@ -98,6 +98,47 @@ export interface Experiment {
   history: History;
 }
 
+export type SweepParameter = 'reynolds' | 'angle' | 'cells' | 'velocity_lb';
+
+export interface SweepCase extends Partial<Summary> {
+  value: number;
+  state: 'pending' | 'running' | 'done' | 'diverged' | 'refused';
+  progress?: number;
+  reason?: string;
+  steps?: number;
+  grid?: [number, number];
+  warnings?: string[];
+}
+
+export interface Sweep {
+  id: number;
+  name: string;
+  created_at: string;
+  parameter: SweepParameter;
+  label: string;
+  duration: number;
+  state: 'running' | 'done' | 'cancelled' | 'interrupted';
+  cases: SweepCase[];
+}
+
+export interface SweepRow {
+  id: number;
+  name: string;
+  parameter: SweepParameter;
+  label: string;
+  state: Sweep['state'];
+  done: number;
+  total: number;
+}
+
+export interface SweepRequest {
+  name: string;
+  spec: Spec;
+  parameter: SweepParameter;
+  values: number[];
+  duration: number;
+}
+
 export interface Options {
   bodies: { kind: BodyKind; label: string; reference: string }[];
   fluids: Record<string, string>;
@@ -174,6 +215,12 @@ export const api = {
   experiments: () => request<ExperimentRow[]>('/api/experiments'),
   experiment: (id: number) => request<Experiment>(`/api/experiments/${id}`),
   removeExperiment: (id: number) => request<void>(`/api/experiments/${id}`, { method: 'DELETE' }),
+  sweeps: () => request<SweepRow[]>('/api/sweeps'),
+  sweep: (id: number) => request<Sweep>(`/api/sweeps/${id}`),
+  startSweep: (body: SweepRequest) => request<Sweep>('/api/sweeps', post(body)),
+  cancelSweep: (id: number) => request<Sweep>(`/api/sweeps/${id}/cancel`, post()),
+  removeSweep: (id: number) => request<void>(`/api/sweeps/${id}`, { method: 'DELETE' }),
+  sweepCsvUrl: (id: number) => `/api/sweeps/${id}/export`,
   exportUrl: (id: string, format: 'csv' | 'json' | 'vtk') => `/api/runs/${id}/export?format=${format}`,
   streamUrl: (id: string) =>
     `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/runs/${id}/stream`,

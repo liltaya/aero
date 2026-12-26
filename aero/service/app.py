@@ -22,6 +22,7 @@ from aero.service import export
 from aero.service.runs import FIELDS, Run, Runs
 from aero.service.scenarios import FLUIDS, MAX_CELLS, Spec
 from aero.service.store import Store
+from aero.service.sweeps import SweepRequest, Sweeps, sweep_csv
 
 WEB = Path(__file__).resolve().parents[2] / "web" / "dist"
 
@@ -38,13 +39,16 @@ def create_app(database: str | Path | None = None) -> FastAPI:
     runs = Runs()
     store = Store(database or os.environ.get("AERO_DATABASE", "data/aero.sqlite"))
 
+    sweeps = Sweeps(store)
+
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         yield
+        sweeps.close()
         runs.close()
         store.close()
 
-    app = FastAPI(title="AERO", version="0.2.0", lifespan=lifespan)
+    app = FastAPI(title="AERO", version="0.3.0", lifespan=lifespan)
 
     def find(run_id: str) -> Run:
         run = runs.get(run_id)
@@ -160,6 +164,44 @@ def create_app(database: str | Path | None = None) -> FastAPI:
     def delete_experiment(experiment_id: int) -> None:
         if not store.delete(experiment_id):
             raise HTTPException(404, "no such experiment")
+
+    @app.post("/api/sweeps", status_code=201)
+    def start_sweep(request: SweepRequest) -> dict:
+        try:
+            return sweeps.start(request)
+        except RuntimeError as error:
+            raise HTTPException(409, str(error)) from error
+
+    @app.get("/api/sweeps")
+    def list_sweeps() -> list[dict]:
+        return sweeps.list()
+
+    def find_sweep(sweep_id: int) -> dict:
+        found = sweeps.get(sweep_id)
+        if found is None:
+            raise HTTPException(404, "no such sweep")
+        return found
+
+    @app.get("/api/sweeps/{sweep_id}")
+    def get_sweep(sweep_id: int) -> dict:
+        return find_sweep(sweep_id)
+
+    @app.post("/api/sweeps/{sweep_id}/cancel")
+    def cancel_sweep(sweep_id: int) -> dict:
+        find_sweep(sweep_id)
+        if not sweeps.cancel(sweep_id):
+            raise HTTPException(409, "this sweep is not running")
+        return find_sweep(sweep_id)
+
+    @app.get("/api/sweeps/{sweep_id}/export")
+    def export_sweep(sweep_id: int) -> PlainTextResponse:
+        return PlainTextResponse(sweep_csv(find_sweep(sweep_id)), media_type="text/csv", headers={
+            "Content-Disposition": f'attachment; filename="aero-sweep-{sweep_id}.csv"'})
+
+    @app.delete("/api/sweeps/{sweep_id}", status_code=204)
+    def delete_sweep(sweep_id: int) -> None:
+        if not sweeps.delete(sweep_id):
+            raise HTTPException(404, "no such sweep")
 
     @app.websocket("/api/runs/{run_id}/stream")
     async def stream(socket: WebSocket, run_id: str) -> None:

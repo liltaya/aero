@@ -251,3 +251,95 @@ def test_a_diverged_run_says_so_and_stops(client):
     client.post(url + "/step", json={"steps": 10})
     time.sleep(0.3)
     assert client.get(url).json()["steps"] == steps
+
+
+# --- sweeps ---------------------------------------------------------------------------
+
+# The default ramp of this small tunnel is 1386 steps, 11.09 time units.
+SWEEP = {"name": "drag against Reynolds number", "spec": {**SMALL, "ramp": None},
+         "parameter": "reynolds", "values": [40, 80], "duration": 10}
+
+
+def finished(client, sweep_id, seconds=120.0):
+    return wait_for(lambda: (s := client.get(f"/api/sweeps/{sweep_id}").json())["state"]
+                    != "running" and s, seconds)
+
+
+def test_a_sweep_runs_every_case_and_keeps_what_a_run_reports(client):
+    started = client.post("/api/sweeps", json=SWEEP).json()
+    assert started["state"] == "running" and started["label"] == "Reynolds number"
+    assert [c["state"] for c in started["cases"]] in (["pending"] * 2, ["running", "pending"])
+    busy = client.post("/api/sweeps", json=SWEEP)
+    assert busy.status_code == 409 and "A sweep is running" in busy.json()["detail"]
+
+    sweep = finished(client, started["id"])
+    assert sweep["state"] == "done"
+    low, high = sweep["cases"]
+    assert (low["value"], high["value"]) == (40, 80) and low["state"] == high["state"] == "done"
+    # The ramp plus ten time units at full speed: 1386 + 10 * 10 / 0.08 steps.
+    assert low["steps"] == high["steps"] == 2636 and low["grid"] == [100, 50]
+    assert low["relaxation_time"] == pytest.approx(0.5 + 3 * 0.08 * 10 / 40)
+    # Drag of a bluff body falls with the Reynolds number in this range.
+    assert low["drag_mean"] > high["drag_mean"] > 0.5
+
+    # The same case as a single run gives the same mean: a sweep adds no numbers.
+    run = client.post("/api/runs", json={**SWEEP["spec"], "reynolds": 80}).json()
+    url = f"/api/runs/{run['id']}"
+    client.post(url + "/step", json={"steps": 2636})
+    wait_for(lambda: client.get(url).json()["steps"] == 2636)
+    time.sleep(0.2)
+    assert client.get(url).json()["summary"]["drag_mean"] == pytest.approx(high["drag_mean"])
+
+    listed = client.get("/api/sweeps").json()
+    assert listed[0]["done"] == listed[0]["total"] == 2 and "cases" not in listed[0]
+    csv = client.get(f"/api/sweeps/{sweep['id']}/export").text.strip().split("\n")
+    assert csv[0].startswith("reynolds,state,steps") and csv[1].startswith("40,done,2636,")
+    assert client.delete(f"/api/sweeps/{sweep['id']}").status_code == 204
+    assert client.get(f"/api/sweeps/{sweep['id']}").status_code == 404
+
+
+def test_a_sweep_reports_cases_that_cannot_be_built_or_diverge(client):
+    # At 8 cells a NACA 0006 section is thinner than the grid can show.
+    thin = {"name": "grid study", "spec": {**SMALL, "ramp": 1.0, "body": {"kind": "aerofoil",
+            "naca": "0006"}}, "parameter": "cells", "values": [8, 32], "duration": 5}
+    sweep = finished(client, client.post("/api/sweeps", json=thin).json()["id"])
+    refused, built = sweep["cases"]
+    assert refused["state"] == "refused" and "cannot be resolved" in refused["reason"]
+    assert built["state"] == "done" and built["grid"] == [320, 160]
+
+    wild = {"name": "too fast", "spec": {**SMALL, "ramp": 0, "reynolds": 20000},
+            "parameter": "velocity_lb", "values": [0.08, 0.29], "duration": 30}
+    sweep = finished(client, client.post("/api/sweeps", json=wild).json()["id"])
+    assert sweep["cases"][1]["state"] == "diverged" and sweep["state"] == "done"
+
+
+def test_sweep_requests_are_checked_before_anything_runs(client):
+    def refuse(change):
+        return client.post("/api/sweeps", json={**SWEEP, **change})
+
+    assert "must differ" in refuse({"values": [40, 40]}).text
+    assert refuse({"values": [40]}).status_code == 422
+    assert "angle of attack" in refuse({"parameter": "angle", "values": [0, 5]}).text
+    assert "whole number" in refuse({"parameter": "cells", "values": [10, 12.5]}).text
+    assert refuse({"parameter": "reynolds", "values": [40, -1]}).status_code == 422
+    assert refuse({"parameter": "viscosity"}).status_code == 422
+    assert client.get("/api/sweeps").json() == []
+
+
+def test_a_sweep_can_be_cancelled_and_an_interrupted_one_is_marked(tmp_path):
+    database = tmp_path / "lab.sqlite"
+    long = {**SWEEP, "values": [40, 60, 80], "duration": 400}
+    with TestClient(create_app(database)) as client:
+        first = client.post("/api/sweeps", json=long).json()["id"]
+        wait_for(lambda: client.get(f"/api/sweeps/{first}").json()["cases"][0].get("progress"))
+        assert client.post(f"/api/sweeps/{first}/cancel").json()["id"] == first
+        sweep = finished(client, first)
+        assert sweep["state"] == "cancelled"
+        assert [c["state"] for c in sweep["cases"]] == ["pending"] * 3
+        assert client.post(f"/api/sweeps/{first}/cancel").status_code == 409
+        second = client.post("/api/sweeps", json=long).json()["id"]
+        wait_for(lambda: client.get(f"/api/sweeps/{second}").json()["cases"][0].get("progress"))
+    # The service stopped in the middle of the second sweep.
+    with TestClient(create_app(database)) as client:
+        states = {s["id"]: s["state"] for s in client.get("/api/sweeps").json()}
+        assert states == {first: "cancelled", second: "interrupted"}

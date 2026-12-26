@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 // One pass through the laboratory against the real service and the real solver.
 test('build, run, measure, export, save and compare', async ({ page }) => {
-  test.setTimeout(420_000);
+  test.setTimeout(720_000);
   await page.goto('/');
 
   // The default tunnel is built on load and waits.
@@ -70,4 +70,25 @@ test('build, run, measure, export, save and compare', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('not a four-digit section');
   await expect(page.getByText(/computed on 504 x 192 cells/)).toBeVisible();
   await page.getByLabel('Shape').selectOption('cylinder');
+  // Choosing the aerofoil raised the resolution; the sweep below uses the left panel.
+  await page.getByLabel('Cells per length').selectOption('24');
+
+  // A short sweep over two Reynolds numbers, each run from rest by the real solver.
+  await page.getByRole('tab', { name: 'Sweeps' }).click();
+  await page.getByLabel('Values').fill('60, 100');
+  await page.getByLabel('Time each, L / U').fill('5');
+  await page.getByRole('button', { name: 'Start sweep' }).click();
+  const cases = page.getByTestId('sweep-cases');
+  await expect(cases.getByRole('row')).toHaveCount(3);
+  await expect(page.getByRole('img', { name: 'Mean drag coefficient against Reynolds number' })).toHaveCount(0);
+  await expect(cases.getByRole('row').nth(2)).toContainText('done', { timeout: 240_000 });
+  const mean = (row: number) => cases.getByRole('row').nth(row).getByRole('cell').nth(1).textContent().then(Number);
+  // Drag of a cylinder falls from Re 60 to Re 100.
+  expect(await mean(1)).toBeGreaterThan(await mean(2));
+  expect(await mean(2)).toBeGreaterThan(1.0);
+  await expect(page.getByRole('img', { name: 'Mean drag coefficient against Reynolds number' })).toBeVisible();
+  if (process.env.AERO_SCREENSHOT) await page.screenshot({ path: process.env.AERO_SCREENSHOT.replace('.png', '-sweep.png') });
+  await page.getByRole('button', { name: /Delete sweep/ }).click();
+  await expect(cases).toHaveCount(0);
+  await expect(page.getByRole('img', { name: 'Lift coefficient against time in L / U' })).toBeVisible();
 });

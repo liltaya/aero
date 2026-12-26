@@ -148,9 +148,24 @@ h2 { font-size: 12px; font-weight: 600; color: var(--muted); margin: 14px 0 2px;
 }
 .tip i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }
 
-.experiments { padding: 8px 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
-.experiments form { display: flex; gap: 8px; align-items: end; }
-.experiments label { flex: 1; display: flex; flex-direction: column; gap: 3px; color: var(--muted); font-size: 12px; min-width: 0; }
+.side { display: flex; flex-direction: column; overflow: hidden; }
+.tabs { display: flex; gap: 2px; padding: 6px 12px 0; border-bottom: 1px solid var(--line); }
+.tabs button { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--muted); padding: 3px 10px 5px; }
+.tabs button[aria-selected='true'] { color: var(--text); border-bottom-color: var(--cyan); }
+.experiments, .sweeps { padding: 8px 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
+.sweeps form { flex-wrap: wrap; }
+.sweeps form label { flex: 1 1 90px; }
+.sweeps form label.wide { flex: 2 1 150px; }
+.sweeps form label.narrow { flex: 0 1 96px; }
+.sweeps :is(select, input) { width: 100%; }
+.sweeps input[aria-invalid='true'] { border-color: var(--red); }
+.sweeps a.quiet { color: var(--muted); text-decoration: none; padding: 2px 6px; }
+.sweeps a.quiet:hover, button.quiet:hover:not(:disabled) { color: var(--text); background: none; }
+.sweeps tr.selected td { background: #10323b55; }
+.actions { white-space: nowrap; text-align: right; }
+.dot { stroke: var(--panel); stroke-width: 2; }
+.experiments form, .sweeps form { display: flex; gap: 8px; align-items: end; }
+.experiments label, .sweeps label { flex: 1; display: flex; flex-direction: column; gap: 3px; color: var(--muted); font-size: 12px; min-width: 0; }
 .experiments input:not([type='checkbox']) { width: 100%; }
 table { border-collapse: collapse; width: 100%; font-size: 12px; }
 th { text-align: left; color: var(--muted); font-weight: 500; padding: 3px 6px 3px 0; }

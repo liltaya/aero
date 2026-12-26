@@ -23,12 +23,13 @@ This is a screenshot taken by the end-to-end test of the running program.
 | 2D solver (D2Q9, two relaxation times), OpenMP | 3D solver |
 | walls, moving walls, velocity inlet, pressure outlet, periodic edges | STL and OBJ import |
 | obstacles from a mask: circle, polygon, NACA four-digit sections | curved boundaries of second order |
-| lift and drag by momentum exchange | parameter sweeps |
-| conversion from physical to lattice units with warnings | turbulence model (none is planned) |
+| lift and drag by momentum exchange | turbulence model (none is planned) |
+| conversion from physical to lattice units with warnings | |
 | Python module `aero` | |
 | six validation cases with stored results | |
 | service: tunnel runs, live field stream, CSV, JSON and VTK export, saved experiments | |
 | interface: tunnel view, parameters, measurements, force history, comparison of saved runs | |
+| sweeps over Reynolds number, angle of attack, resolution or lattice velocity | |
 
 ## Results
 
@@ -71,7 +72,7 @@ Needs a C++20 compiler with OpenMP, CMake 3.24 or newer and Python 3.12 or newer
 
     python -m venv .venv && . .venv/bin/activate
     pip install -e ".[dev,service]"
-    pytest                                         # 23 tests: Python module and service
+    pytest                                         # 27 tests: Python module and service
     python validation/run.py list
     python validation/run.py couette poiseuille taylor-green    # under a minute
     python validation/run.py all                   # about 50 minutes on two cores

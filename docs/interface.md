@@ -22,7 +22,7 @@ the moment the test first sees a regular shedding frequency.
 | Left | body, Reynolds number, start, grid, tunnel size, physical scale |
 | Centre | the tunnel in its true proportions, colour scale, read-out under the pointer |
 | Right | state, forces, run, numerics, physical values, warnings |
-| Bottom | drag and lift coefficient against time, saved experiments |
+| Bottom | drag and lift coefficient against time, saved experiments, sweeps |
 
 ## What is drawn
 
@@ -53,19 +53,23 @@ the moment the test first sees a regular shedding frequency.
 - Saved experiments keep the force history. Up to three can be laid over the charts of
   the current run as dashed lines.
 - Loading the page deletes runs left over from an earlier page.
+- The Sweeps tab starts a sweep with the values of the left panel and one parameter
+  varied. While a sweep is shown, the two charts plot mean drag and Strouhal number
+  (mean lift for an angle sweep) against that parameter, one dot per finished case.
+  Cases without a regular period have no dot in the Strouhal chart.
 
 ## Limits
 
 - One plane section. There is no 3D view because there is no 3D solver.
 - No import of outlines from files; the API accepts a polygon, the page does not offer
   it yet.
-- No parameter sweeps.
 - Checked in Chrome at 1440 x 900 by the end-to-end test. Below 1100 pixels the panels
   stack; that layout has only been looked at, not tested.
 
 ## Tests
 
-`npm test`: 16 unit tests (frame decoding, field values, colours, number formatting,
-chart helpers). `npm run e2e`: one pass through the program with the real service and
+`npm test`: 21 unit tests (frame decoding, field values, colours, number formatting,
+chart helpers, sweep values). `npm run e2e`: one pass through the program with the real service and
 solver: build, run until the wake sheds, read the Strouhal number and mean drag, check
-that the picture is not flat, export, save, compare, delete, and a refused shape.
+that the picture is not flat, export, save, compare, delete, a refused shape, and a
+sweep over two Reynolds numbers.

@@ -22,7 +22,7 @@ anything that claims industrial accuracy.
 | 3 | Service: runs, streaming, storage, export (CSV, JSON, VTK) | done: [service](service.md) |
 | 4 | Interface: tunnel view, parameters, metrics, timeline | done for 2D: [interface](interface.md) |
 | 5 | 3D solver, if phase 2 holds up under review | not started |
-| 6 | Parameter sweeps, side-by-side comparison | not started |
+| 6 | Parameter sweeps, side-by-side comparison | done: sweeps over one parameter, saved runs laid over the current one; fields are not compared side by side |
 | 7 | Performance work, measured and published with hardware | first measurement only |
 | 8 | Release: documentation, containers, CI on the repository | CI runs on every push (GCC, Clang, sanitizers, Python module, exact-solution cases); the rest not started |
 | 9 | Review by someone who did not write it | not started |

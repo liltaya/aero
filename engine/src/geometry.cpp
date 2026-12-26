@@ -1,5 +1,7 @@
 #include "aero/geometry.hpp"
 
+#include "aero/lattice.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -87,6 +89,75 @@ void fill_polygon(
             }
         }
     }
+}
+
+namespace {
+
+// Calls crossing(px, py, dx, dy) for every link from a fluid cell centre to a solid
+// neighbour. It returns the fraction of the link at which the surface is met, or a
+// value outside (0, 1] if this shape is not what the link runs into.
+template <typename Crossing>
+std::vector<Cut> cut_links(const Mask& mask, int nx, int ny, Crossing crossing) {
+    check_grid(mask, nx, ny);
+    std::vector<Cut> cuts;
+    const auto at = [&](int x, int y) {
+        return mask[static_cast<std::size_t>(y) * static_cast<std::size_t>(nx)
+            + static_cast<std::size_t>(x)];
+    };
+    for (int y = 0; y < ny; ++y) {
+        for (int x = 0; x < nx; ++x) {
+            if (at(x, y)) continue;
+            for (int d = 1; d < d2q9::q; ++d) {
+                const int dx = d2q9::cx[static_cast<std::size_t>(d)];
+                const int dy = d2q9::cy[static_cast<std::size_t>(d)];
+                const int xs = x + dx;
+                const int ys = y + dy;
+                if (xs < 0 || xs >= nx || ys < 0 || ys >= ny || !at(xs, ys)) continue;
+                const double t = crossing(x + 0.5, y + 0.5, dx, dy);
+                if (t > 0.0 && t <= 1.0) cuts.push_back({x, y, d, t});
+            }
+        }
+    }
+    return cuts;
+}
+
+}  // namespace
+
+std::vector<Cut> cut_circle(const Mask& mask, int nx, int ny, Point centre, double radius) {
+    if (!std::isfinite(centre.x) || !std::isfinite(centre.y) || !(radius > 0.0)
+        || !std::isfinite(radius)) {
+        throw std::invalid_argument("a circle needs a finite centre and a positive radius");
+    }
+    return cut_links(mask, nx, ny, [&](double px, double py, int dx, int dy) {
+        // |P + t D - C|^2 = R^2, first root.
+        const double ox = px - centre.x;
+        const double oy = py - centre.y;
+        const double a = dx * dx + dy * dy;
+        const double b = 2.0 * (dx * ox + dy * oy);
+        const double c = ox * ox + oy * oy - radius * radius;
+        const double discriminant = b * b - 4.0 * a * c;
+        if (c <= 0.0 || discriminant < 0.0) return -1.0;
+        return (-b - std::sqrt(discriminant)) / (2.0 * a);
+    });
+}
+
+std::vector<Cut> cut_polygon(const Mask& mask, int nx, int ny, std::span<const Point> vertices) {
+    if (vertices.size() < 3) throw std::invalid_argument("a polygon needs at least 3 vertices");
+    return cut_links(mask, nx, ny, [&](double px, double py, int dx, int dy) {
+        double first = 2.0;
+        for (std::size_t i = 0; i < vertices.size(); ++i) {
+            const Point& a = vertices[i];
+            const Point& b = vertices[(i + 1) % vertices.size()];
+            const double ex = b.x - a.x;
+            const double ey = b.y - a.y;
+            const double denominator = dx * ey - dy * ex;
+            if (std::abs(denominator) < 1e-14) continue;  // link parallel to this edge
+            const double t = ((a.x - px) * ey - (a.y - py) * ex) / denominator;
+            const double s = ((a.x - px) * dy - (a.y - py) * dx) / denominator;
+            if (s >= 0.0 && s <= 1.0 && t > 0.0 && t < first) first = t;
+        }
+        return first;
+    });
 }
 
 std::vector<Point> rectangle(Point centre, double width, double height) {

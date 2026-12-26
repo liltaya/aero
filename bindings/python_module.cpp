@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <span>
 #include <stdexcept>
+#include <tuple>
 #include <vector>
 
 #include "aero/geometry.hpp"
@@ -101,6 +102,15 @@ PYBIND11_MODULE(_engine, m) {
         .def("set_obstacles", [](Solver& s, const MaskArray& mask) {
             s.set_obstacles(cells(mask, s, "the mask"));
         })
+        .def("set_cuts", [](Solver& s, const std::vector<std::tuple<int, int, int, double>>& cuts) {
+            std::vector<Cut> list;
+            list.reserve(cuts.size());
+            for (const auto& [x, y, direction, fraction] : cuts) {
+                list.push_back({x, y, direction, fraction});
+            }
+            s.set_cuts(list);
+        })
+        .def_property_readonly("cut_links", &Solver::cut_links)
         .def("initialize", [](Solver& s, double density, double ux, double uy) {
             s.initialize(density, ux, uy);
         }, py::arg("density") = 1.0, py::arg("ux") = 0.0, py::arg("uy") = 0.0)
@@ -142,6 +152,20 @@ PYBIND11_MODULE(_engine, m) {
                      vertices, static_cast<std::uint8_t>(body));
         return grid<std::uint8_t>(cells_, static_cast<int>(mask.shape(1)), static_cast<int>(mask.shape(0)));
     }, py::arg("mask"), py::arg("points"), py::arg("body") = 1);
+    const auto tuples = [](const std::vector<Cut>& cuts) {
+        py::list out;
+        for (const Cut& c : cuts) out.append(py::make_tuple(c.x, c.y, c.direction, c.fraction));
+        return out;
+    };
+    m.def("cut_circle", [tuples](const MaskArray& mask, double x, double y, double radius) {
+        return tuples(cut_circle(to_mask(mask), static_cast<int>(mask.shape(1)),
+                                 static_cast<int>(mask.shape(0)), {x, y}, radius));
+    });
+    m.def("cut_polygon", [tuples](const MaskArray& mask, const Array& points) {
+        const auto vertices = to_points(points);
+        return tuples(cut_polygon(to_mask(mask), static_cast<int>(mask.shape(1)),
+                                  static_cast<int>(mask.shape(0)), vertices));
+    });
     m.def("rectangle", [](double x, double y, double width, double height) {
         return from_points(rectangle({x, y}, width, height));
     });

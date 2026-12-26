@@ -76,3 +76,19 @@ def test_scaling_and_warnings():
     assert aero.check(s) == []
     codes = [code for code, _ in aero.check(aero.scale(1.0, 1.0, 1e-5, 1.0, 100.0, 0.2))]
     assert {"compressibility", "under-resolved", "no-turbulence-model"} <= set(codes)
+
+
+def test_cuts_pass_through_python():
+    mask = aero.fill_circle(np.zeros((24, 48), np.uint8), 12.3, 11.6, 4.2)
+    cuts = aero.cut_circle(mask, 12.3, 11.6, 4.2)
+    x, y, direction, fraction = cuts[0]
+    assert mask[y, x] == 0 and 1 <= direction <= 8 and 0 < fraction <= 1
+    s = aero.Solver(channel(48, 24))
+    s.set_obstacles(mask)
+    s.set_cuts(cuts)
+    assert s.cut_links == sum(1 for c in cuts if c[3] != 0.5) > 30
+    with pytest.raises(ValueError, match="fluid cell to a solid one"):
+        s.set_cuts([(2, 2, 1, 0.3)])
+    box = aero.rectangle(30.2, 12.4, 6.0, 5.0)
+    both = aero.fill_polygon(mask, box)
+    assert len(aero.cut_polygon(both, box)) > 20

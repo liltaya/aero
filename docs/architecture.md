@@ -6,7 +6,7 @@ a user ever sees is read from the engine's fields.
     engine/        C++20 library, no dependencies besides OpenMP
       lattice.hpp    the nine velocities, weights, equilibrium
       solver.*       streaming, collision, boundaries, forces
-      geometry.*     circle, polygon, NACA sections onto a cell mask
+      geometry.*     circle, polygon, NACA sections onto a cell mask; cuts at the outline
       scaling.*      physical units to lattice units, warnings
       tests/         GoogleTest: exact flows, conservation, boundaries
       benchmarks/    throughput in cell updates per second
@@ -70,7 +70,7 @@ were left out because a plane section needs none of them. Details:
 | Part | Planned shape | Depends on |
 |---|---|---|
 | 3D solver | D3Q19 with the same link-wise boundaries, validated on its own | 2D results holding up |
-| Curved boundaries | interpolated bounce-back for second-order forces on round bodies | needs its own validation |
+| Moving bodies | a wall-velocity term on cut links and fresh populations for uncovered cells | needs its own validation |
 
 Nothing in this table exists in the repository. The readme lists the same gaps.
 

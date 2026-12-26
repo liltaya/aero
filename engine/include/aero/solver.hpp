@@ -6,6 +6,8 @@
 #include <span>
 #include <vector>
 
+#include "aero/cut.hpp"
+
 namespace aero {
 
 // What lies beyond one edge of the domain. Every edge sits half a cell outside the
@@ -52,8 +54,15 @@ public:
     // Throws std::invalid_argument when the configuration cannot be simulated.
     explicit Solver(Config config);
 
-    // Marks solid cells. 0 is fluid, any other value is the number of a body.
+    // Marks solid cells. 0 is fluid, any other value is the number of a body. The
+    // surface of a body is then half-way between a fluid cell and its solid neighbour.
     void set_obstacles(std::span<const std::uint8_t> mask);
+
+    // Says where the surface really crosses the given links. Those links use the
+    // interpolated bounce-back of Bouzidi, Firdaouss and Lallemand (2001) in place of
+    // the half-way rule; all others keep it. set_obstacles removes every cut.
+    void set_cuts(std::span<const Cut> cuts);
+    std::size_t cut_links() const { return cut_links_; }
 
     // Starts from local equilibrium and resets the step counter.
     void initialize(double density = 1.0, double ux = 0.0, double uy = 0.0);
@@ -112,6 +121,10 @@ private:
     std::vector<double> rho_, ux_, uy_;
     std::vector<std::uint8_t> solid_;
     std::vector<std::uint8_t> kind_;  // per cell: interior fluid, fluid at a boundary, solid
+    // Per cell the row of cut_fraction_ that holds its eight link fractions, or -1.
+    std::vector<std::int32_t> cut_index_;
+    std::vector<double> cut_fraction_;  // by arriving direction; 0.5 is the half-way rule
+    std::size_t cut_links_ = 0;
     // Velocity at the outlet, extrapolated before each step so the sweep order cannot matter.
     std::array<std::vector<double>, 4> outlet_ux_, outlet_uy_;
     std::array<std::vector<double>, 4> edge_ux_, edge_uy_;

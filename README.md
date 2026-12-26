@@ -22,7 +22,8 @@ This is a screenshot taken by the end-to-end test of the running program.
 |---|---|
 | 2D solver (D2Q9, two relaxation times), OpenMP | 3D solver |
 | walls, moving walls, velocity inlet, pressure outlet, periodic edges | STL and OBJ import |
-| obstacles from a mask: circle, polygon, NACA four-digit sections | curved boundaries of second order |
+| obstacles from a mask: circle, polygon, NACA four-digit sections | moving bodies |
+| surfaces between cell centres by interpolated bounce-back | |
 | lift and drag by momentum exchange | turbulence model (none is planned) |
 | conversion from physical to lattice units with warnings | |
 | Python module `aero` | |
@@ -41,11 +42,12 @@ The full tables, sources and commands are in [docs/validation.md](docs/validatio
 | Couette and Poiseuille flow | exact | error at rounding level (below 1e-10) |
 | Taylor-Green vortex, 32 to 256 cells | exact | observed order 2.04, 2.01, 2.00 |
 | Lid-driven cavity, Re 100 | Ghia, Ghia and Shin (1982) | within 0.005 U at all 17 points from 64 cells on |
-| Cylinder, Re 20, 40 cells per diameter | Schäfer and Turek (1996) | drag +1.6 %, pressure difference -0.2 % |
-| Cylinder, Re 100, 40 cells per diameter | Schäfer and Turek (1996) | Strouhal number -0.4 %, mean drag +1.9 %, lift amplitude +1.8 % |
+| Cylinder, Re 20, 40 cells per diameter | Schäfer and Turek (1996) | drag +0.9 %, pressure difference -0.5 % |
+| Cylinder, Re 100, 40 cells per diameter | Schäfer and Turek (1996) | Strouhal number -0.1 %, mean drag +1.2 %, lift amplitude +0.5 % |
 
-At 20 cells per diameter the Re 100 errors are larger: mean drag +5.1 %, lift
-amplitude +9 %. Bodies are staircases of cells, and the forces show it.
+The cylinder rows use the interpolated surface. At 20 cells per diameter the Re 100
+errors are mean drag +3.8 % and lift amplitude +1.7 %. With the cylinder as a staircase
+of cells they were +5.1 % and +9.2 %; the validation page lists both.
 
 Throughput on the machine that produced these results (Intel Xeon at 2.3 GHz, two
 cores, GCC 13.3, `-O3`): 24.9 million cell updates per second on one thread and 32.1
@@ -55,7 +57,9 @@ on two for 1024 x 512 cells (`build/engine/aero_benchmark 1024 512 200 <threads>
 
 - Weakly compressible: lattice velocities above 0.1 are warned about.
 - No turbulence model. A 2D flow at high Reynolds number is not a model of a real one.
-- Round bodies are accurate to about one cell.
+- A body given as a shape has its surface where the outline is, to second order, at the
+  price of mass that is no longer conserved exactly. A body given only as a mask is
+  accurate to about one cell. Bodies do not move.
 - The outlet fixes the pressure and is free of shear stress. It needs distance from
   the body and disturbs a developed profile in its last cells.
 - Not for design decisions. This is a teaching and research tool.
@@ -68,11 +72,11 @@ Needs a C++20 compiler with OpenMP, CMake 3.24 or newer and Python 3.12 or newer
 
     cmake -S . -B build
     cmake --build build --parallel
-    ctest --test-dir build --output-on-failure     # 27 engine tests
+    ctest --test-dir build --output-on-failure     # 35 engine tests
 
     python -m venv .venv && . .venv/bin/activate
     pip install -e ".[dev,service]"
-    pytest                                         # 27 tests: Python module and service
+    pytest                                         # 29 tests: Python module and service
     python validation/run.py list
     python validation/run.py couette poiseuille taylor-green    # under a minute
     python validation/run.py all                   # about 50 minutes on two cores
@@ -122,7 +126,8 @@ vorticity = solver.vorticity()          # shape (ny, nx)
 - [The service and its API](docs/service.md)
 - [The interface](docs/interface.md)
 - Decisions: [lattice Boltzmann](docs/adr/0001-lattice-boltzmann.md),
-  [2D first](docs/adr/0002-two-dimensions-first.md)
+  [2D first](docs/adr/0002-two-dimensions-first.md),
+  [interpolated surfaces](docs/adr/0003-interpolated-surfaces.md)
 
 ## License
 

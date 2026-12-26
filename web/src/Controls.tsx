@@ -118,6 +118,12 @@ export function Controls({ options, spec, onChange, onBuild, busy, dirty }: Prop
           ))}
         </select>
       </Field>
+      <Field label="Body surface" hint="Interpolated: the surface is where the outline really is. Staircase: it follows the cells.">
+        <select value={spec.surface} onChange={(e) => set({ surface: e.target.value as Spec['surface'] })}>
+          <option value="interpolated">interpolated</option>
+          <option value="staircase">staircase</option>
+        </select>
+      </Field>
       <Field label="Lattice velocity" hint="Lower: less compressibility error, more steps per second of flow.">
         <select value={spec.velocity_lb} onChange={(e) => set({ velocity_lb: Number(e.target.value) })}>
           {[0.04, 0.06, 0.08, 0.1, 0.15].map((v) => (

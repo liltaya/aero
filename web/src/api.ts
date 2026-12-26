@@ -20,6 +20,7 @@ export interface Spec {
   height: number;
   disturbance: number;
   ramp: number | null;
+  surface: 'interpolated' | 'staircase';
   length_m: number;
   fluid: 'air' | 'water';
   threads: number;
@@ -46,6 +47,7 @@ export interface RunInfo {
   spec: Spec;
   grid: [number, number];
   fluid_cells: number;
+  cut_links: number;
   steps: number;
   time: number;
   inlet: number;

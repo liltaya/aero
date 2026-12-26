@@ -53,6 +53,7 @@ add_executable(
     tests/analytic_test.cpp
     tests/boundary_test.cpp
     tests/conservation_test.cpp
+    tests/cut_test.cpp
     tests/geometry_test.cpp
     tests/lattice_test.cpp
     tests/scaling_test.cpp

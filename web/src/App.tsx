@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, decodeFrame, type Experiment, type ExperimentRow, type Frame, type History, type Options, type RunInfo, type Spec } from './api';
+import { api, decodeFrame, type Experiment, type ExperimentRow, type Frame, type History, type Options, type RunInfo, type Spec, type Sweep, type SweepRow } from './api';
 import { FIELDS, type FieldKey } from './colour';
 import { Controls } from './Controls';
 import { Metrics } from './Metrics';
@@ -21,6 +21,8 @@ export function App() {
   const [tracers, setTracers] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sweeps, setSweeps] = useState<SweepRow[]>([]);
+  const [shownSweep, setShownSweep] = useState<Sweep | null>(null);
 
   const listeners = useRef(new Set<Listener>());
   const socket = useRef<WebSocket | null>(null);
@@ -83,6 +85,7 @@ export function App() {
       setOptions(loaded);
       setSpec(loaded.defaults);
       setExperiments(await api.experiments());
+      setSweeps(await api.sweeps());
       const left = await fetch('/api/runs').then((r) => r.json() as Promise<RunInfo[]>);
       await Promise.all(left.map((r) => api.remove(r.id).catch(() => undefined)));
       await build(loaded.defaults);
@@ -100,6 +103,23 @@ export function App() {
       live = false;
     };
   }, [id, Math.floor(steps / 50)]);
+
+  // While a sweep runs, its progress and the open sweep are read once a second.
+  const sweeping = sweeps.some((s) => s.state === 'running');
+  const shownId = shownSweep?.id;
+  useEffect(() => {
+    if (!sweeping) return;
+    const timer = setInterval(() => {
+      void api.sweeps().then(setSweeps).catch(() => undefined);
+      if (shownId !== undefined) void api.sweep(shownId).then(setShownSweep).catch(() => undefined);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [sweeping, shownId]);
+  const refreshSweeps = async (show?: number | null) => {
+    setSweeps(await api.sweeps());
+    if (show === null) setShownSweep(null);
+    else if (show !== undefined) setShownSweep(await api.sweep(show));
+  };
 
   const act = (action: (id: string) => Promise<RunInfo>) => () => {
     if (run) void guard(async () => setRun(await action(run.id)));
@@ -209,6 +229,31 @@ export function App() {
             await api.removeExperiment(experimentId);
             setCompared((list) => list.filter((e) => e.id !== experimentId));
             setExperiments(await api.experiments());
+          })
+        }
+        spec={spec}
+        sweeps={sweeps}
+        shownSweep={shownSweep}
+        onStartSweep={async (request) => {
+          let ok = false;
+          await guard(async () => {
+            const started = await api.startSweep(request);
+            await refreshSweeps(started.id);
+            ok = true;
+          });
+          return ok;
+        }}
+        onShowSweep={(sweepId) => void guard(() => refreshSweeps(sweepId))}
+        onCancelSweep={(sweepId) =>
+          void guard(async () => {
+            await api.cancelSweep(sweepId);
+            await refreshSweeps(shownSweep?.id);
+          })
+        }
+        onDeleteSweep={(sweepId) =>
+          void guard(async () => {
+            await api.removeSweep(sweepId);
+            await refreshSweeps(shownSweep?.id === sweepId ? null : undefined);
           })
         }
       />

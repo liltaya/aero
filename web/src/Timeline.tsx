@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import type { Experiment, ExperimentRow, History, RunInfo } from './api';
+import type { Experiment, ExperimentRow, History, RunInfo, Spec, Sweep, SweepRequest, SweepRow } from './api';
 import { Chart, type Series } from './Chart';
 import { num } from './format';
+import { Sweeps } from './Sweeps';
 
 interface Props {
   run: RunInfo | null;
@@ -11,13 +12,29 @@ interface Props {
   onSave: (name: string) => Promise<void>;
   onCompare: (id: number, on: boolean) => void;
   onDelete: (id: number) => void;
+  spec: Spec;
+  sweeps: SweepRow[];
+  shownSweep: Sweep | null;
+  onStartSweep: (request: SweepRequest) => Promise<boolean>;
+  onShowSweep: (id: number | null) => void;
+  onCancelSweep: (id: number) => void;
+  onDeleteSweep: (id: number) => void;
 }
 
 const CURRENT = '#3ad0e6';
 const OTHERS = ['#8b9dff', '#e0a43a', '#c58af9'];
 
-export function Timeline({ run, history, experiments, compared, onSave, onCompare, onDelete }: Props) {
+export function Timeline(props: Props) {
+  const { run, history, experiments, compared, onSave, onCompare, onDelete, shownSweep } = props;
   const [name, setName] = useState('');
+  const [tab, setTab] = useState<'experiments' | 'sweeps'>('experiments');
+
+  // One line through the cases of a sweep that have the value asked for.
+  const across = (key: 'drag_mean' | 'lift_mean' | 'strouhal'): Series[] => {
+    const cases = (shownSweep?.cases ?? []).filter((c) => typeof c[key] === 'number').sort((a, b) => a.value - b.value);
+    return [{ name: shownSweep?.name ?? '', colour: CURRENT, x: cases.map((c) => c.value), y: cases.map((c) => c[key] as number) }];
+  };
+  const second = shownSweep?.parameter === 'angle' ? ('lift_mean' as const) : ('strouhal' as const);
   const series = (key: 'drag' | 'lift'): Series[] => [
     { name: 'this run', colour: CURRENT, x: history?.time ?? [], y: history?.[key] ?? [] },
     ...compared.map((e, i) => ({
@@ -31,8 +48,43 @@ export function Timeline({ run, history, experiments, compared, onSave, onCompar
 
   return (
     <section className="timeline" aria-label="Force history and saved experiments">
-      <Chart title="Drag coefficient" series={series('drag')} />
-      <Chart title="Lift coefficient" series={series('lift')} />
+      {shownSweep ? (
+        <>
+          <Chart title="Mean drag coefficient" xLabel={shownSweep.label} series={across('drag_mean')} mode="points" />
+          <Chart
+            title={second === 'lift_mean' ? 'Mean lift coefficient' : 'Strouhal number'}
+            xLabel={shownSweep.label}
+            series={across(second)}
+            mode="points"
+          />
+        </>
+      ) : (
+        <>
+          <Chart title="Drag coefficient" xLabel="time in L / U" series={series('drag')} />
+          <Chart title="Lift coefficient" xLabel="time in L / U" series={series('lift')} />
+        </>
+      )}
+      <div className="side">
+        <div className="tabs" role="tablist" aria-label="Saved work">
+          <button role="tab" aria-selected={tab === 'experiments'} onClick={() => setTab('experiments')}>
+            Experiments
+          </button>
+          <button role="tab" aria-selected={tab === 'sweeps'} onClick={() => setTab('sweeps')}>
+            Sweeps
+          </button>
+        </div>
+        {tab === 'sweeps' && (
+          <Sweeps
+            spec={props.spec}
+            sweeps={props.sweeps}
+            shown={shownSweep}
+            onStart={props.onStartSweep}
+            onShow={props.onShowSweep}
+            onCancel={props.onCancelSweep}
+            onDelete={props.onDeleteSweep}
+          />
+        )}
+        {tab === 'experiments' && (
       <div className="experiments">
         <form
           onSubmit={async (event) => {
@@ -92,6 +144,8 @@ export function Timeline({ run, history, experiments, compared, onSave, onCompar
               })}
             </tbody>
           </table>
+        )}
+      </div>
         )}
       </div>
     </section>

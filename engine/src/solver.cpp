@@ -108,6 +108,7 @@ Solver::Solver(Config config)
     uy_.assign(cells_, 0.0);
     solid_.assign(cells_, 0);
     kind_.assign(cells_, interior);
+    cut_index_.assign(cells_, -1);
     fill_edge_velocities();
     classify();
     initialize();
@@ -162,6 +163,9 @@ void Solver::classify() {
 void Solver::set_obstacles(std::span<const std::uint8_t> mask) {
     require(mask.size() == cells_, "the obstacle mask needs one value per cell");
     std::copy(mask.begin(), mask.end(), solid_.begin());
+    cut_index_.assign(cells_, -1);
+    cut_fraction_.clear();
+    cut_links_ = 0;
     classify();
     require(fluid_cells_ > 0, "the obstacles leave no fluid");
     for (std::size_t c = 0; c < cells_; ++c) {
@@ -172,6 +176,50 @@ void Solver::set_obstacles(std::span<const std::uint8_t> mask) {
         }
     }
     write_equilibrium();
+}
+
+void Solver::set_cuts(std::span<const Cut> cuts) {
+    const bool periodic_x = config_.left.kind == EdgeKind::periodic;
+    const bool periodic_y = config_.bottom.kind == EdgeKind::periodic;
+    std::vector<std::int32_t> index(cells_, -1);
+    std::vector<double> fraction;
+    std::size_t links = 0;
+    for (const Cut& cut : cuts) {
+        require(
+            cut.x >= 0 && cut.x < nx_ && cut.y >= 0 && cut.y < ny_,
+            "a cut names a cell outside the grid"
+        );
+        require(cut.direction >= 1 && cut.direction < q, "a cut needs a direction from 1 to 8");
+        require(
+            std::isfinite(cut.fraction) && cut.fraction > 0.0 && cut.fraction <= 1.0,
+            "the fraction of a cut must be above 0 and at most 1"
+        );
+        const auto d = static_cast<std::size_t>(cut.direction);
+        int xs = cut.x + cx[d];
+        int ys = cut.y + cy[d];
+        if (periodic_x) xs = (xs + nx_) % nx_;
+        if (periodic_y) ys = (ys + ny_) % ny_;
+        const auto c = static_cast<std::size_t>(cut.y) * static_cast<std::size_t>(nx_)
+            + static_cast<std::size_t>(cut.x);
+        require(
+            xs >= 0 && xs < nx_ && ys >= 0 && ys < ny_ && !solid_[c]
+                && solid_[static_cast<std::size_t>(ys) * static_cast<std::size_t>(nx_)
+                    + static_cast<std::size_t>(xs)],
+            "a cut must lead from a fluid cell to a solid one"
+        );
+        if (index[c] < 0) {
+            index[c] = static_cast<std::int32_t>(fraction.size() / 8);
+            fraction.insert(fraction.end(), 8, 0.5);
+        }
+        // Stored under the direction in which the population comes back.
+        const auto arriving = static_cast<std::size_t>(opposite[d]);
+        double& slot = fraction[static_cast<std::size_t>(index[c]) * 8 + arriving - 1];
+        if (slot == 0.5 && cut.fraction != 0.5) ++links;
+        slot = cut.fraction;
+    }
+    cut_index_ = std::move(index);
+    cut_fraction_ = std::move(fraction);
+    cut_links_ = links;
 }
 
 void Solver::set_edge_scale(double scale) {
@@ -332,11 +380,39 @@ std::int64_t Solver::step(std::int64_t steps) {
                             if (!solid_[source]) {
                                 f[i] = a[ii * n + source];
                             } else {
-                                // Half-way bounce-back. The body receives the momentum
-                                // of the population that left and of the one that returns.
-                                f[i] = out;
-                                fx += 2.0 * out * cx[back];
-                                fy += 2.0 * out * cy[back];
+                                // Bounce-back from a body: half-way, or interpolated
+                                // where the link has a cut. With the surface nearer than
+                                // half a link the returning value is taken between this
+                                // cell and the one behind it, otherwise between what left
+                                // and what stayed.
+                                double returned = out;
+                                const std::int32_t cut = cut_index_[c];
+                                if (cut >= 0) {
+                                    const double share =
+                                        cut_fraction_[static_cast<std::size_t>(cut) * 8 + ii - 1];
+                                    if (share > 0.5) {
+                                        returned = (out + (2.0 * share - 1.0) * a[ii * n + c])
+                                            / (2.0 * share);
+                                    } else if (share < 0.5) {
+                                        int xb = x + cx[ii];
+                                        int yb = y + cy[ii];
+                                        if (periodic_x) xb = (xb + nx_) % nx_;
+                                        if (periodic_y) yb = (yb + ny_) % ny_;
+                                        if (xb >= 0 && xb < nx_ && yb >= 0 && yb < ny_) {
+                                            const auto behind =
+                                                static_cast<std::size_t>(yb * row + xb);
+                                            if (!solid_[behind]) {
+                                                returned = 2.0 * share * out
+                                                    + (1.0 - 2.0 * share) * a[back * n + behind];
+                                            }
+                                        }
+                                    }
+                                }
+                                // The body receives the momentum of the population that
+                                // left and of the one that returns.
+                                f[i] = returned;
+                                fx += (out + returned) * cx[back];
+                                fy += (out + returned) * cy[back];
                             }
                             continue;
                         }

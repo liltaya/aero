@@ -46,6 +46,7 @@ All boundary rules act on single links, which is what makes them work on any mas
 | Edge or surface | Rule | What it fixes |
 |---|---|---|
 | Solid cell, resting wall | half-way bounce-back: the population that leaves comes back reversed | zero velocity half a cell beyond the fluid cell |
+| Body surface with a cut | interpolated bounce-back: the returning value is taken between two populations, weighted by where the link crosses the outline | zero velocity on the outline, to second order |
 | Moving wall, inlet | bounce-back plus `6 w_i rho c_i.u_wall` | the wall velocity at the same place |
 | Pressure outlet | anti-bounce-back with the velocity extrapolated from the two nearest cells | the density, and zero shear stress |
 | Periodic | populations re-enter on the other side | nothing |
@@ -57,9 +58,25 @@ A diagonal link in a corner cell can cross two edges. Walls and inlets take prio
 over an outlet. Between two walls the corner moves with the tangential velocity of
 each, which keeps the mass of a closed box with a sliding lid constant to rounding.
 
+### Surfaces between cell centres
+
+A body is first of all a mask: the cells whose centres lie inside it. With the half-way
+rule its surface is a staircase. Where the true outline is known, each link from a
+fluid cell into the body gets a cut: the share `q` of the link that lies in front of
+the outline. The returning population is then (Bouzidi, Firdaouss and Lallemand 2001)
+
+    q < 1/2:   f_back = 2q f_out* + (1 - 2q) f_out*(one cell further from the body)
+    q >= 1/2:  f_back = f_out* / (2q) + (1 - 1/(2q)) f_back*
+
+where `f_out*` left the cell towards the body after the last collision and `f_back*`
+is the population already travelling away from it. At `q = 1/2` both lines are the
+half-way rule. If the cell further out is solid or outside the grid, the link falls
+back to the half-way rule.
+
 ## Force on a body
 
-Each link that bounces back from a solid cell hands twice its momentum to that cell.
+Each link that bounces back from a solid cell hands the momentum of the population
+that left and of the one that returned to that cell (twice the first for the half-way rule).
 The sum over all such links in a step is the force on the bodies (momentum exchange,
 Ladd 1994). It includes pressure and friction and needs no stress interpolation.
 Tested by a balance: in a periodic box driven by a body force, the drag on the only
@@ -82,7 +99,7 @@ the compressibility error, and it sets how many steps a second of flow costs.
 | Low Mach number | lattice velocity above about 0.1: density varies by more than 1.5 % | warning from `check`, run continues |
 | Resolved flow | cell Reynolds number above about 20, or `tau_plus` within 0.005 of 1/2 | warning; a run that blows up stops and sets `diverged` |
 | Laminar or transitional | no turbulence model exists; 2D flow has no vortex stretching | warning above Re 1000; results are not called turbulent |
-| Staircase bodies | curved surfaces are accurate to about one cell | stated with every force result |
+| Body surfaces | with cuts: second order, mass not conserved exactly, wall position depends slightly on viscosity. Without: accurate to about one cell | the run reports how many links are cut |
 | Outlet far from the body | the outlet is free of shear stress and disturbs a developed profile within a few cells; it reflects part of a vortex that crosses it | documented; the test measures away from the outlet |
 | Isothermal, single phase, constant viscosity | everything else | not offered |
 
@@ -95,6 +112,8 @@ the compressibility error, and it sets how many steps a second of flow costs.
   *Communications in Computational Physics* 3(2), 427-478, 2008.
 - Z. Guo, C. Zheng, B. Shi, Discrete lattice effects on the forcing term in the lattice
   Boltzmann method, *Physical Review E* 65, 046308, 2002.
+- M. Bouzidi, M. Firdaouss, P. Lallemand, Momentum transfer of a Boltzmann-lattice fluid
+  with boundaries, *Physics of Fluids* 13(11), 3452-3459, 2001.
 - A. J. C. Ladd, Numerical simulations of particulate suspensions via a discretized
   Boltzmann equation. Part 1. Theoretical foundation, *Journal of Fluid Mechanics* 271,
   285-309, 1994.

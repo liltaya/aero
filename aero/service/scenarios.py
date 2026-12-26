@@ -62,6 +62,11 @@ class Spec(BaseModel):
                     "reference lengths per inlet velocity; 0 starts at full speed, null "
                     "chooses two periods of the tunnel's lowest acoustic mode",
     )
+    surface: Literal["interpolated", "staircase"] = Field(
+        "interpolated",
+        description="interpolated: links into the body are cut at its true outline; "
+                    "staircase: the body is the set of its cells",
+    )
     length_m: float = Field(0.1, gt=0.0, le=100.0, description="reference length in metres")
     fluid: Literal["air", "water"] = "air"
     threads: int = Field(0, ge=0, le=64)
@@ -173,6 +178,11 @@ def build(spec: Spec) -> Scenario:
     c.bottom.ux = c.top.ux = u      # walls that move with the stream
     solver = aero.Solver(c)
     solver.set_obstacles(mask)
+    if spec.surface == "interpolated":
+        if points is None:
+            solver.set_cuts(aero.cut_circle(mask, x0 + n / 2, mid, n / 2))
+        else:
+            solver.set_cuts(aero.cut_polygon(mask, points))
 
     # A sudden start sends pressure waves through the tunnel that are many times the
     # dynamic pressure and are reflected by the inlet and the outlet for a long time. So

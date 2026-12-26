@@ -44,6 +44,8 @@ the moment the test first sees a regular shedding frequency.
 
 ## Behaviour worth knowing
 
+- "Body surface" in the grid section switches between the interpolated outline and the
+  staircase of cells, so the difference can be seen and measured on the same flow.
 - Changing a parameter does nothing until "Build tunnel" is pressed. Until then the
   page says that the view still shows the previous tunnel.
 - A tunnel that cannot be built is refused by the service and the reason is shown. The

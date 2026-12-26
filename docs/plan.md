@@ -45,7 +45,7 @@ repository, and its result file was written by that command.
 
 | Risk | Effect | Handling |
 |---|---|---|
-| Staircase bodies limit force accuracy | drag off by percent at coarse grids | errors published per grid; interpolated boundaries planned and to be validated separately |
+| Body surfaces limit force accuracy | drag off by percent at coarse grids | interpolated surfaces for known outlines ([ADR 3](adr/0003-interpolated-surfaces.md)); errors published per grid for both |
 | Outlet reflects vortices | forces disturbed when the wake reaches the outlet | long domains in validation; limitation stated |
 | Users ask for Reynolds numbers the grid cannot carry | divergence or plausible-looking wrong fields | warnings from `check`, divergence flag, no silent clamping |
 | 3D cost on a laptop | interactive 3D may not be reachable on CPU | measure before promising; 3D stays optional |

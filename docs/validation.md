@@ -10,8 +10,10 @@ this page was typed in.
 | Poiseuille flow | exact solution | passed |
 | Taylor-Green vortex | exact solution, 4 grids | passed |
 | Lid-driven cavity, Re 100 | Ghia, Ghia and Shin (1982) | passed |
-| Cylinder in a channel, Re 20 | Schäfer and Turek (1996), 2D-1 | passed |
-| Cylinder in a channel, Re 100 | Schäfer and Turek (1996), 2D-2 | passed |
+| Cylinder in a channel, Re 20, staircase surface | Schäfer and Turek (1996), 2D-1 | passed |
+| Cylinder in a channel, Re 20, interpolated surface | Schäfer and Turek (1996), 2D-1 | passed |
+| Cylinder in a channel, Re 100, staircase surface | Schäfer and Turek (1996), 2D-2 | passed |
+| Cylinder in a channel, Re 100, interpolated surface | Schäfer and Turek (1996), 2D-2 | passed |
 
 ## Couette flow
 
@@ -23,7 +25,7 @@ u(y) = U y / H between half-way walls. largest error below 1e-10 of the wall vel
 | 16 | 30720 | 3.1e-14 |
 | 32 | 122880 | 1.3e-13 |
 
-Command: `python validation/run.py couette` (0.6 s on Intel(R) Xeon(R) Processor @ 2.30GHz, 2 cores, c++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0).
+Command: `python validation/run.py couette` (0.7 s on Intel(R) Xeon(R) Processor @ 2.30GHz, 2 cores, c++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0).
 
 ## Poiseuille flow
 
@@ -40,7 +42,7 @@ u(y) = F y (H - y) / (2 nu) between half-way walls. with magic 3/16 the error is
 
 With 1/4 the error falls with order 2.00: the wall is then slightly off the half-way point, by an amount that shrinks with the cell.
 
-Command: `python validation/run.py poiseuille` (1.2 s on Intel(R) Xeon(R) Processor @ 2.30GHz, 2 cores, c++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0).
+Command: `python validation/run.py poiseuille` (1.4 s on Intel(R) Xeon(R) Processor @ 2.30GHz, 2 cores, c++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0).
 
 ## Taylor-Green vortex
 
@@ -82,6 +84,8 @@ Command: `python validation/run.py cavity` (370.4 s on Intel(R) Xeon(R) Processo
 
 Reference: drag 5.5795, lift 0.0106, pressure difference 0.1175. drag within 2 % of the reference at 40 cells per diameter.
 
+### Staircase surface
+
 | cells per diameter | grid | steps | drag | error | pressure difference | error | lift |
 |---|---|---|---|---|---|---|---|
 | 10 | 220 x 41 | 59400 | 5.7352 | +2.79 % | 0.1125 | -4.29 % | 0.0125 |
@@ -92,15 +96,29 @@ The cylinder is a staircase of cells, so its effective diameter is known to abou
 
 Command: `python validation/run.py cylinder-steady` (768.0 s on Intel(R) Xeon(R) Processor @ 2.30GHz, 2 cores, c++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0).
 
+### Interpolated surface
+
+| cells per diameter | grid | steps | drag | error | pressure difference | error | lift |
+|---|---|---|---|---|---|---|---|
+| 10 | 220 x 41 | 59400 | 5.6649 | +1.53 % | 0.1117 | -4.98 % | 0.0103 |
+| 20 | 440 x 82 | 85800 | 5.6427 | +1.13 % | 0.1154 | -1.84 % | 0.0104 |
+| 40 | 880 x 164 | 237600 | 5.6309 | +0.92 % | 0.1169 | -0.49 % | 0.0106 |
+
+The links into the cylinder are cut at the circle and use interpolated bounce-back. Lift is two orders smaller than drag here and is reported, not judged.
+
+Command: `python validation/run.py cylinder-steady-curved` (1201.8 s on Intel(R) Xeon(R) Processor @ 2.30GHz, 2 cores, c++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0).
+
 ## Cylinder in a channel at Re = 100 (benchmark 2D-2)
 
 at 40 cells per diameter: Strouhal number within 2 % and mean drag within 3 % of the reference.
 
-| cells per diameter | grid | Strouhal | error | mean drag | error | largest drag | largest lift | smallest lift |
-|---|---|---|---|---|---|---|---|---|
-| reference |  | 0.3019 |  | 3.1884 |  | 3.2200 | 0.9859 | -1.0206 |
-| 20 | 440 x 82 | 0.2985 | -1.12 % | 3.3508 | +5.09 % | 3.4534 | 1.0766 | -1.1103 |
-| 40 | 880 x 164 | 0.3007 | -0.41 % | 3.2478 | +1.86 % | 3.3100 | 1.0036 | -1.0392 |
+### Staircase surface
+
+| cells per diameter | grid | Strouhal | error | mean drag | error | largest drag | largest lift | error | smallest lift |
+|---|---|---|---|---|---|---|---|---|---|
+| reference |  | 0.3019 |  | 3.1884 |  | 3.2200 | 0.9859 |  | -1.0206 |
+| 20 | 440 x 82 | 0.2985 | -1.12 % | 3.3508 | +5.09 % | 3.4534 | 1.0766 | +9.20 % | -1.1103 |
+| 40 | 880 x 164 | 0.3007 | -0.41 % | 3.2478 | +1.86 % | 3.3100 | 1.0036 | +1.79 % | -1.0392 |
 
 Lift amplitude is the most sensitive of the benchmark's quantities and is reported with its error, not judged.
 
@@ -109,6 +127,18 @@ Lift amplitude is the most sensitive of the benchmark's quantities and is report
 ![Vorticity of the wake](figures/cylinder-wake-vorticity.png)
 
 Command: `python validation/run.py cylinder-shedding` (1228.7 s on Intel(R) Xeon(R) Processor @ 2.30GHz, 2 cores, c++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0).
+
+### Interpolated surface
+
+| cells per diameter | grid | Strouhal | error | mean drag | error | largest drag | largest lift | error | smallest lift |
+|---|---|---|---|---|---|---|---|---|---|
+| reference |  | 0.3019 |  | 3.1884 |  | 3.2200 | 0.9859 |  | -1.0206 |
+| 20 | 440 x 82 | 0.2996 | -0.76 % | 3.3108 | +3.84 % | 3.4130 | 1.0025 | +1.69 % | -1.0363 |
+| 40 | 880 x 164 | 0.3015 | -0.12 % | 3.2268 | +1.20 % | 3.2824 | 0.9903 | +0.45 % | -1.0257 |
+
+The links into the cylinder are cut at the circle and use interpolated bounce-back. Lift amplitude is the most sensitive of the benchmark's quantities and is reported with its error, not judged.
+
+Command: `python validation/run.py cylinder-shedding-curved` (877.1 s on Intel(R) Xeon(R) Processor @ 2.30GHz, 2 cores, c++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0).
 
 ## How much depends on the Mach number
 

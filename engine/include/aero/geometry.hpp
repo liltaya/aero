@@ -4,6 +4,8 @@
 #include <span>
 #include <vector>
 
+#include "aero/cut.hpp"
+
 // Shapes are given in cell units with the origin at the lower left corner of the domain,
 // so the centre of cell (x, y) is at (x + 0.5, y + 0.5). A cell is solid when its centre
 // lies inside the shape. Curved and inclined surfaces therefore become staircases.
@@ -38,5 +40,11 @@ std::vector<Point> naca4(
 std::vector<Point> place(std::span<const Point> points, double angle, Point pivot, Point shift);
 
 double polygon_area(std::span<const Point> vertices);
+
+// Cuts for every link that leads from a fluid cell of the mask into a solid cell and
+// crosses the surface of the given shape on the way. Pass the result to Solver::set_cuts.
+// Links into solid cells of other bodies are left out.
+std::vector<Cut> cut_circle(const Mask& mask, int nx, int ny, Point centre, double radius);
+std::vector<Cut> cut_polygon(const Mask& mask, int nx, int ny, std::span<const Point> vertices);
 
 }  // namespace aero

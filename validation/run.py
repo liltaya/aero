@@ -207,8 +207,12 @@ def cavity(grids: tuple[int, ...] = (32, 64, 128, 256), lid: float = 0.1) -> dic
 # --- cylinder in a channel ------------------------------------------------------------
 
 
-def cylinder_setup(cells_per_diameter: int, reynolds: float, peak_lb: float):
-    """Schaefer-Turek channel: 22 D long, 4.1 D high, cylinder at (2 D, 2 D)."""
+def cylinder_setup(cells_per_diameter: int, reynolds: float, peak_lb: float,
+                   curved: bool = False):
+    """Schaefer-Turek channel: 22 D long, 4.1 D high, cylinder at (2 D, 2 D).
+
+    With `curved` the links into the cylinder are cut at the circle and use interpolated
+    bounce-back; without, the cylinder is the staircase of its cells."""
     d = cells_per_diameter
     nx, ny = 22 * d, round(4.1 * d)
     mean = 2 * peak_lb / 3
@@ -220,6 +224,8 @@ def cylinder_setup(cells_per_diameter: int, reynolds: float, peak_lb: float):
     s = aero.Solver(c)
     mask = aero.fill_circle(np.zeros((ny, nx), np.uint8), 2 * d, 2 * d, d / 2)
     s.set_obstacles(mask)
+    if curved:
+        s.set_cuts(aero.cut_circle(mask, 2 * d, 2 * d, d / 2))
     return s, mask, mean
 
 
@@ -233,12 +239,13 @@ def pressure_difference(s: aero.Solver, mask: np.ndarray, d: int, mean: float) -
     return float((rho[front] - rho[back]) / 3 / mean**2)
 
 
-def cylinder_steady(grids: tuple[int, ...] = (10, 20, 40), peak: float = 0.05) -> dict:
+def cylinder_steady(grids: tuple[int, ...] = (10, 20, 40), peak: float = 0.05,
+                    curved: bool = False) -> dict:
     """Benchmark 2D-1: steady flow at Re = 20."""
     reference = json.loads((REFERENCES / "schaefer_turek_1996_cylinder.json").read_text())["2D-1"]
     rows = []
     for d in grids:
-        s, mask, mean = cylinder_setup(d, 20.0, peak)
+        s, mask, mean = cylinder_setup(d, 20.0, peak, curved)
         scale = 2 / (mean**2 * d)
         through = int(22 * d / mean)
         previous, change = 0.0, 1.0
@@ -254,20 +261,23 @@ def cylinder_steady(grids: tuple[int, ...] = (10, 20, 40), peak: float = 0.05) -
                      "drag_error_percent": 100 * (drag / reference["drag"] - 1),
                      "pressure_error_percent": 100 * (dp / reference["pressure_difference"] - 1),
                      "lift_difference": lift - reference["lift"]})
-    return {"reference": reference, "peak_velocity_lb": peak, "runs": rows,
+    surface = ("The links into the cylinder are cut at the circle and use interpolated "
+               "bounce-back." if curved else
+               "The cylinder is a staircase of cells, so its effective diameter is known "
+               "to about one cell.")
+    return {"reference": reference, "peak_velocity_lb": peak, "runs": rows, "curved": curved,
             "passed": abs(rows[-1]["drag_error_percent"]) < 2.0,
             "criterion": "drag within 2 % of the reference at 40 cells per diameter",
-            "note": "The cylinder is a staircase of cells, so its effective diameter is known "
-                    "to about one cell. Lift is two orders smaller than drag here and is "
-                    "reported, not judged."}
+            "note": surface + " Lift is two orders smaller than drag here and is reported, "
+                    "not judged."}
 
 
-def cylinder_shedding() -> dict:
+def cylinder_shedding(curved: bool = False) -> dict:
     """Benchmark 2D-2: periodic vortex shedding at Re = 100."""
     reference = json.loads((REFERENCES / "schaefer_turek_1996_cylinder.json").read_text())["2D-2"]
     rows, series, peak, sample = [], {}, 0.05, 4
     for d in (20, 40):
-        s, mask, mean = cylinder_setup(d, 100.0, peak)
+        s, mask, mean = cylinder_setup(d, 100.0, peak, curved)
         s.initialize(1.0, mean, 0.0)
         scale = 2 / (mean**2 * d)
         unit = d / mean                      # steps per D / U_mean, which is 0.1 s
@@ -303,13 +313,14 @@ def cylinder_shedding() -> dict:
         keep = slice(None, None, max(1, len(t) // 4000))
         series[str(d)] = {"t": t[keep].tolist(), "drag": drag[keep].tolist(),
                           "lift": lift[keep].tolist()}
-        if d == 40:
+        if d == 40 and not curved:
             np.savez_compressed(RESULTS / "cylinder-shedding-field.npz",
                                 vorticity=s.vorticity().astype(np.float32),
                                 speed=np.hypot(s.velocity_x(), s.velocity_y()).astype(np.float32),
                                 mask=mask, mean_velocity=mean, cells_per_diameter=d)
     fine = rows[-1]
     return {"reference": reference, "peak_velocity_lb": peak, "runs": rows, "series": series,
+            "curved": curved,
             "passed": abs(fine["strouhal_error_percent"]) < 2.0
             and abs(fine["drag_mean_error_percent"]) < 3.0,
             "criterion": "at 40 cells per diameter: Strouhal number within 2 % and mean drag "
@@ -337,6 +348,16 @@ def mach_sensitivity() -> dict:
                          "depends on the Mach number"}
 
 
+def cylinder_steady_curved() -> dict:
+    """Benchmark 2D-1 with the cylinder surface cut at the true circle."""
+    return cylinder_steady(curved=True)
+
+
+def cylinder_shedding_curved() -> dict:
+    """Benchmark 2D-2 with the cylinder surface cut at the true circle."""
+    return cylinder_shedding(curved=True)
+
+
 CASES = {
     "couette": couette,
     "poiseuille": poiseuille,
@@ -345,6 +366,8 @@ CASES = {
     "cylinder-steady": cylinder_steady,
     "cylinder-shedding": cylinder_shedding,
     "mach-sensitivity": mach_sensitivity,
+    "cylinder-steady-curved": cylinder_steady_curved,
+    "cylinder-shedding-curved": cylinder_shedding_curved,
 }
 
 
@@ -354,7 +377,7 @@ def main() -> int:
     names = parser.parse_args().cases
     if names == ["list"]:
         for name, case in CASES.items():
-            print(f"{name:20s}{case.__doc__.splitlines()[0]}")
+            print(f"{name:26s}{case.__doc__.splitlines()[0]}")
         return 0
     if names == ["all"]:
         names = list(CASES)

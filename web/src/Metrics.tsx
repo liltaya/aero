@@ -57,6 +57,11 @@ export function Metrics({ run }: { run: RunInfo | null }) {
         <Row label="Steps" value={count(run.steps)} />
         <Row label="Time, L / U" value={num(run.time, 4)} />
         <Row label="Grid" value={`${run.grid[0]} x ${run.grid[1]}`} />
+        <Row
+          label="Body surface"
+          value={run.cut_links > 0 ? `${count(run.cut_links)} links cut` : 'staircase'}
+          title="Links from a fluid cell into the body that end at its true outline"
+        />
         <Row label="Cell updates per second" value={run.updates_per_second ? `${num(run.updates_per_second / 1e6)} million` : 'n/a'} />
         <Row label="Mass change" value={num(run.mass_change, 2)} title="Relative change of the fluid mass since the start; the inlet and outlet let mass through" />
       </dl>

@@ -39,8 +39,9 @@ and the magic parameter fixed at 3/16.
   the speed of sound (0.577). The engine warns above 0.1 and refuses nothing silently.
 - The time step is tied to the grid. Halving the cell at the same lattice velocity
   doubles the number of steps.
-- Curved bodies are staircases. Forces converge with first order in the cell size
-  until an interpolated boundary rule is added.
+- Curved bodies are staircases unless their outline is given. Forces then converge with
+  first order in the cell size. [ADR 3](0003-interpolated-surfaces.md) adds an
+  interpolated rule for known outlines.
 - High Reynolds numbers push the relaxation time towards 1/2, where the scheme loses
   stability. There is no turbulence model. This is stated in the interface, not hidden.
 - Eigen, listed in the brief, is not needed: there is no linear algebra in the method.

@@ -15,7 +15,8 @@ lengths. From it the service builds:
 - a uniform inlet on the left and a pressure outlet on the right;
 - a floor and a ceiling that move with the stream, as in a moving-ground tunnel, so no
   boundary layer grows on them;
-- the body as a mask of cells;
+- the body as a mask of cells, with the links into it cut at the true outline
+  (`surface: "staircase"` leaves the cuts out). A run reports the number of cut links;
 - a start from rest: the inlet and the moving walls speed up along half a cosine. By
   default the ramp lasts two periods of the tunnel's lowest acoustic mode
   (`8 sqrt(3) nx` steps), which leaves that mode unexcited. `ramp: 0` starts at full
@@ -96,11 +97,11 @@ case by hand and compares.
 - `cells` and `velocity_lb` turn a sweep into a grid or Mach number study of one flow.
 - A sweep that was running when the service stopped is marked `interrupted`.
 
-An example, computed with the default tunnel (cylinder, 24 cells per diameter, tunnel
-8 diameters high) for 150 time units per case, is in
+An example, computed with the default tunnel (cylinder with interpolated surface, 24
+cells per diameter, tunnel 8 diameters high) for 150 time units per case, is in
 [examples/cylinder-reynolds-sweep.csv](examples/cylinder-reynolds-sweep.csv). Mean drag
-runs from 1.69 at Re 60 through a minimum of 1.57 at Re 150 to 1.59 at Re 200, and the
-Strouhal number rises from 0.155 to 0.213. The floor and ceiling are four diameters
+runs from 1.67 at Re 60 through a minimum of 1.55 at Re 150 to 1.57 at Re 200, and the
+Strouhal number rises from 0.154 to 0.213. The floor and ceiling are four diameters
 from the cylinder axis, so these are values for a confined cylinder and should not be
 compared with free-stream tables.
 

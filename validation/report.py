@@ -188,41 +188,61 @@ def main() -> None:
                 "a comparison with a newer table (Marchi, Suero and Araki 2009, on 1024 x 1024 "
                 "volumes) has not been made.", "", provenance(r), ""]
 
-    if r := load("cylinder-steady"):
-        ref = r["reference"]
-        summary.append(["Cylinder in a channel, Re 20", "Schäfer and Turek (1996), 2D-1",
-                        verdict(r)])
-        out += ["## Cylinder in a channel at Re = 20 (benchmark 2D-1)", "",
-                f"Reference: drag {ref['drag']:.4f}, lift {ref['lift']:.4f}, pressure difference "
-                f"{ref['pressure_difference']:.4f}. " + r["criterion"] + ".", "",
-                table(["cells per diameter", "grid", "steps", "drag", "error",
-                       "pressure difference", "error", "lift"],
-                      [[str(x["cells_per_diameter"]), f"{x['grid'][0]} x {x['grid'][1]}",
-                        str(x["steps"]), f"{x['drag']:.4f}", f"{x['drag_error_percent']:+.2f} %",
-                        f"{x['pressure_difference']:.4f}", f"{x['pressure_error_percent']:+.2f} %",
-                        f"{x['lift']:.4f}"] for x in r["runs"]]), "", r["note"], "",
-                provenance(r), ""]
+    def steady_table(r: dict) -> str:
+        return table(["cells per diameter", "grid", "steps", "drag", "error",
+                      "pressure difference", "error", "lift"],
+                     [[str(x["cells_per_diameter"]), f"{x['grid'][0]} x {x['grid'][1]}",
+                       str(x["steps"]), f"{x['drag']:.4f}", f"{x['drag_error_percent']:+.2f} %",
+                       f"{x['pressure_difference']:.4f}", f"{x['pressure_error_percent']:+.2f} %",
+                       f"{x['lift']:.4f}"] for x in r["runs"]])
 
-    if r := load("cylinder-shedding"):
-        figure_shedding(r)
+    def shedding_table(r: dict) -> str:
         ref = r["reference"]
-        summary.append(["Cylinder in a channel, Re 100", "Schäfer and Turek (1996), 2D-2",
-                        verdict(r)])
         rows = [["reference", "", f"{ref['strouhal']:.4f}", "", f"{ref['drag_mean']:.4f}", "",
-                 f"{ref['drag_max']:.4f}", f"{ref['lift_max']:.4f}", f"{ref['lift_min']:.4f}"]]
+                 f"{ref['drag_max']:.4f}", f"{ref['lift_max']:.4f}", "", f"{ref['lift_min']:.4f}"]]
         rows += [[str(x["cells_per_diameter"]), f"{x['grid'][0]} x {x['grid'][1]}",
                   f"{x['strouhal']:.4f}", f"{x['strouhal_error_percent']:+.2f} %",
                   f"{x['drag_mean']:.4f}", f"{x['drag_mean_error_percent']:+.2f} %",
-                  f"{x['drag_max']:.4f}", f"{x['lift_max']:.4f}", f"{x['lift_min']:.4f}"]
+                  f"{x['drag_max']:.4f}", f"{x['lift_max']:.4f}",
+                  f"{x['lift_max_error_percent']:+.2f} %", f"{x['lift_min']:.4f}"]
                  for x in r["runs"]]
+        return table(["cells per diameter", "grid", "Strouhal", "error", "mean drag", "error",
+                      "largest drag", "largest lift", "error", "smallest lift"], rows)
+
+    stairs, curved = load("cylinder-steady"), load("cylinder-steady-curved")
+    if stairs:
+        ref = stairs["reference"]
+        summary.append(["Cylinder in a channel, Re 20, staircase surface",
+                        "Schäfer and Turek (1996), 2D-1", verdict(stairs)])
+        out += ["## Cylinder in a channel at Re = 20 (benchmark 2D-1)", "",
+                f"Reference: drag {ref['drag']:.4f}, lift {ref['lift']:.4f}, pressure difference "
+                f"{ref['pressure_difference']:.4f}. " + stairs["criterion"] + ".", "",
+                "### Staircase surface", "", steady_table(stairs), "", stairs["note"], "",
+                provenance(stairs), ""]
+    if curved:
+        summary.append(["Cylinder in a channel, Re 20, interpolated surface",
+                        "Schäfer and Turek (1996), 2D-1", verdict(curved)])
+        out += ["### Interpolated surface", "", steady_table(curved), "", curved["note"], "",
+                provenance(curved), ""]
+
+    stairs, curved = load("cylinder-shedding"), load("cylinder-shedding-curved")
+    if stairs:
+        figure_shedding(stairs)
+        summary.append(["Cylinder in a channel, Re 100, staircase surface",
+                        "Schäfer and Turek (1996), 2D-2", verdict(stairs)])
         out += ["## Cylinder in a channel at Re = 100 (benchmark 2D-2)", "",
-                r["criterion"] + ".", "",
-                table(["cells per diameter", "grid", "Strouhal", "error", "mean drag", "error",
-                       "largest drag", "largest lift", "smallest lift"], rows), "", r["note"], "",
+                stairs["criterion"] + ".", "", "### Staircase surface", "",
+                shedding_table(stairs), "", stairs["note"], "",
                 "![Force coefficients](figures/cylinder-forces.png)", ""]
         if figure_wake():
             out += ["![Vorticity of the wake](figures/cylinder-wake-vorticity.png)", ""]
-        out += [provenance(r), ""]
+        out += [provenance(stairs), ""]
+    if curved:
+        summary.append(["Cylinder in a channel, Re 100, interpolated surface",
+                        "Schäfer and Turek (1996), 2D-2", verdict(curved)])
+        out += ["### Interpolated surface", "", shedding_table(curved), "",
+                "The links into the cylinder are cut at the circle and use interpolated "
+                "bounce-back. " + curved["note"], "", provenance(curved), ""]
 
     if r := load("mach-sensitivity"):
         rows = []

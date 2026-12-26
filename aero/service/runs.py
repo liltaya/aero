@@ -192,6 +192,7 @@ class Run:
             "spec": spec.model_dump(),
             "grid": [solver.nx, solver.ny],
             "fluid_cells": solver.fluid_cells,
+            "cut_links": solver.cut_links,
             "steps": solver.steps,
             "time": solver.steps * spec.velocity_lb / scenario.reference_cells,
             "inlet": solver.edge_scale,

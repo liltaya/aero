@@ -48,6 +48,23 @@ def test_every_body_gives_a_tunnel_with_a_body_in_it(kind):
     assert scenario.solver.step(50) == 50
 
 
+def test_the_outline_of_a_body_is_cut_where_it_really_is():
+    smooth = build(Spec(cells=16))
+    stairs = build(Spec(cells=16, surface="staircase"))
+    assert (smooth.mask == stairs.mask).all()
+    # About nine links per cell of diameter around a circle, none for the staircase.
+    assert 120 < smooth.solver.cut_links < 180 and stairs.solver.cut_links == 0
+    for kind in ("aerofoil", "vehicle"):
+        assert build(Spec(body=Body(kind=kind, angle=4.0), cells=32)).solver.cut_links > 50
+    # The faces of the square lie on cell faces, which is the half-way rule already.
+    assert build(Spec(body=Body(kind="square"), cells=32)).solver.cut_links == 0
+    smooth.solver.edge_scale = stairs.solver.edge_scale = 1.0
+    smooth.solver.step(400)
+    stairs.solver.step(400)
+    assert not smooth.solver.diverged
+    assert smooth.solver.force[0] != stairs.solver.force[0]
+
+
 def test_reynolds_number_fixes_the_viscosity():
     scenario = build(Spec(reynolds=200, cells=20, velocity_lb=0.05))
     assert scenario.solver.relaxation_time == pytest.approx(0.5 + 3 * 0.05 * 20 / 200)
